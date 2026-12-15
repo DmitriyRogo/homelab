@@ -63,5 +63,5 @@ set [find vlan-ids=40] tagged=bridge,wifi1,wifi2 untagged=""
 /ip dns set mdns-repeat-ifaces=vlan10-trusted,vlan20-iot,vlan30-servers
 
 # --- Remove the old port 25565 forward (its target host is offline) --------
-/ip firewall nat remove [find chain=dstnat dst-port=25565]
+/ip firewall nat remove [find chain=dstnat dst-port="25565"]
 /ip firewall filter remove [find chain=input dst-port="25565"]
