@@ -11,6 +11,43 @@ This is done on Proxmox with an LXC running Docker, which I interact with using 
 - [Proxy, DNS Management](https://github.com/DmitriyRogo/homelab/tree/main/proxy) - NGINX Proxy Manager, CloudFlare Domain Manager, PiHole, and more.
 - [Twingate](https://github.com/DmitriyRogo/homelab/tree/main/twingate) - Twingate setup for accessing resources from anywhere...
 
+## How a name like `proxmox.dmitriyr.com` reaches a service
+
+1. **DNS:** Pi-hole (`192.168.30.53`) answers `*.dmitriyr.com` with `192.168.30.11`, the Docker LXC running NGINX Proxy Manager. Setup and the Dec 2026 outage notes are in [pihole/README.md](pihole/README.md). Cloudflare holds the same answer for clients that skip Pi-hole.
+2. **TLS:** NPM serves one Let's Encrypt wildcard certificate for `*.dmitriyr.com` (issued with the Cloudflare DNS challenge, so nothing has to be exposed to the internet).
+3. **Proxy:** NPM forwards each name to the service listed in [hosts.txt](hosts.txt).
+
+| Name | Forwards to |
+| --- | --- |
+| proxmox.dmitriyr.com | https://192.168.30.10:8006 |
+| hass.dmitriyr.com | http://192.168.30.11:8123 |
+| portainer.dmitriyr.com | https://192.168.30.11:9443 |
+| npm.dmitriyr.com | http://127.0.0.1:81 |
+| pihole.dmitriyr.com | http://192.168.30.53:80 |
+| pialert.dmitriyr.com | http://192.168.30.12:80 |
+
+### Recreating the proxy hosts
+
+[sync-npm.sh](sync-npm.sh) creates every host in `hosts.txt` that NPM doesn't already have (existing ones are left alone). It needs `jq` and prompts for your NPM password:
+
+```
+NPM_EMAIL=you@example.com DRY_RUN=1 ./sync-npm.sh   # preview
+NPM_EMAIL=you@example.com ./sync-npm.sh
+```
+
+### Home Assistant behind the proxy
+
+Home Assistant rejects proxied requests until it trusts the proxy. Add this to `configuration.yaml` and restart it:
+
+```
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 192.168.30.11
+    - 127.0.0.1
+    - 172.16.0.0/12
+```
+
 ## Installing NGINX Proxy Manager
 
 This is done with the [Docker Compose file](https://github.com/DmitriyRogo/homelab/blob/main/proxy/compose.yaml) within this repository. There are changes to some of the external ports to access 80, 443, and the GUI for NGINX Proxy Manager as well as placing the storage within [volumes](https://docs.docker.com/engine/storage/volumes/). Please change these as needed or use the [official compose file](https://github.com/NginxProxyManager/nginx-proxy-manager) as seen below.
@@ -25,8 +62,8 @@ services:
     restart: unless-stopped
     network_mode: host
     volumes:
-      - proxy-data:/data
-      - proxy-letsencrypt:/etc/letsencrypt
+      - data:/data
+      - letsencrypt:/etc/letsencrypt
     healthcheck:
       test: ["CMD", "/usr/bin/check-health"]
       interval: 10s
@@ -38,7 +75,7 @@ volumes:
 
 This is setup as a host network to allow localhost and local networking connections without needing to add ports for all the services to the container.
 
-_Below is a basic compose template from NGINX if you don't want to use [mine](https://github.com/TechHutTV/homelab/blob/main/proxy/compose.yaml)._
+_Below is a basic compose template from NGINX if you don't want to use [mine](https://github.com/DmitriyRogo/homelab/blob/main/proxy/compose.yaml)._
 
 #### Official Compose from NginxProxyManager/nginx-proxy-manager
 
