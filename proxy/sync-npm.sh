@@ -18,9 +18,9 @@ if [[ -z "${NPM_PASSWORD:-}" ]]; then
   read -rsp "NPM password for $NPM_EMAIL: " NPM_PASSWORD; echo
 fi
 
-token=$(jq -n --arg i "$NPM_EMAIL" --arg s "$NPM_PASSWORD" '{identity:$i, secret:$s}' |
+token=$(PW="$NPM_PASSWORD" jq -n --arg i "$NPM_EMAIL" '{identity:$i, secret:env.PW}' |
   curl -fsS -H 'Content-Type: application/json' -d @- "$NPM_URL/api/tokens" | jq -r .token)
-api() { curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$@"; }
+api() { curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$token") -H 'Content-Type: application/json' "$@"; }
 
 cert_id=$(api "$NPM_URL/api/nginx/certificates" |
   jq --arg d "$CERT_DOMAIN" '[.[] | select(.domain_names | index($d))][0].id // empty')
