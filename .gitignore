@@ -1,0 +1,2 @@
+# Local-only network inventory (device names, MACs, reserved addresses). Never commit.
+private/
