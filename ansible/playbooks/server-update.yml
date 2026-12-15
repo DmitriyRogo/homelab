@@ -1,0 +1,57 @@
+# OS updates for the servers VLAN machines, one at a time. Reboots only when required,
+# then checks the machine is back (and that Docker is running where it's installed).
+#
+# Extra vars:
+#   target      inventory group or host, default "servers"
+#   notify_url  optional ntfy topic URL
+- name: Server OS update ({{ target | default('servers') }})
+  hosts: "{{ target | default('servers') }}"
+  serial: 1
+  become: true
+
+  tasks:
+    - name: Upgrade OS packages
+      ansible.builtin.apt:
+        upgrade: dist
+        update_cache: true
+        autoremove: true
+
+    - name: Check whether a reboot is required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_flag
+
+    # Hosts that run Semaphore itself (delayed_reboot: true in the inventory) can't be
+    # rebooted mid-run without killing the run. Schedule the reboot a few minutes out,
+    # let the run finish and report, then the host reboots on its own.
+    - name: Reboot if needed
+      ansible.builtin.reboot:
+        reboot_timeout: 900
+      when: reboot_flag.stat.exists and not (delayed_reboot | default(false))
+
+    - name: Schedule a reboot after the run (Semaphore host)
+      ansible.builtin.command: shutdown -r +5 "Rebooting for updates (scheduled by Ansible)"
+      when: reboot_flag.stat.exists and (delayed_reboot | default(false))
+
+    - name: Is Docker installed?
+      ansible.builtin.stat:
+        path: /usr/bin/docker
+      register: docker_bin
+
+    - name: Docker is running
+      ansible.builtin.command: systemctl is-active docker
+      changed_when: false
+      retries: 6
+      delay: 10
+      register: docker_state
+      until: docker_state.rc == 0
+      when: docker_bin.stat.exists and not (reboot_flag.stat.exists and (delayed_reboot | default(false)))
+
+    - name: Notify
+      ansible.builtin.uri:
+        url: "{{ notify_url }}"
+        method: POST
+        body: "{{ inventory_hostname }} updated{{ (' (reboot in 5 min)' if (delayed_reboot | default(false)) else ' and rebooted') if reboot_flag.stat.exists else '' }}."
+        headers: { Title: "Homelab update OK" }
+      when: notify_url is defined
+      ignore_errors: true
