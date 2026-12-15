@@ -7,4 +7,6 @@ hass.dmitriyr.com          http    192.168.30.11   8123   yes
 portainer.dmitriyr.com     https   192.168.30.11   9443   yes
 npm.dmitriyr.com           http    127.0.0.1         81     no
 pihole.dmitriyr.com        http    192.168.30.53   80     no
+pihole2.dmitriyr.com       http    192.168.30.54   80     no
 pialert.dmitriyr.com       http    192.168.30.12   80     no
+semaphore.dmitriyr.com     http    127.0.0.1         3001   yes

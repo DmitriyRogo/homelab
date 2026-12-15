@@ -24,7 +24,9 @@ This is done on Proxmox with an LXC running Docker, which I interact with using 
 | portainer.dmitriyr.com | https://192.168.30.11:9443 |
 | npm.dmitriyr.com | http://127.0.0.1:81 |
 | pihole.dmitriyr.com | http://192.168.30.53:80 |
+| pihole2.dmitriyr.com | http://192.168.30.54:80 |
 | pialert.dmitriyr.com | http://192.168.30.12:80 |
+| semaphore.dmitriyr.com | http://127.0.0.1:3001 |
 
 ### Recreating the proxy hosts
 

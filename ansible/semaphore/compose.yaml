@@ -1,0 +1,29 @@
+# Semaphore UI: runs the Ansible playbooks in this repo on a schedule and keeps run history.
+# Deploy as a Portainer stack on the Docker host. Set these stack environment variables:
+#   SEMAPHORE_ADMIN_PASSWORD         first admin login password
+#   SEMAPHORE_ACCESS_KEY_ENCRYPTION  generate once with: head -c32 /dev/urandom | base64
+#   TZ                               your timezone, e.g. America/Chicago (schedules use it)
+# Listens on 127.0.0.1:3001 only (3000 is NPM's API); reach it over HTTPS at
+# https://semaphore.dmitriyr.com through Nginx Proxy Manager (see proxy/hosts.txt).
+services:
+  semaphore:
+    image: semaphoreui/semaphore:v2.20.24
+    container_name: semaphore
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      SEMAPHORE_DB_DIALECT: sqlite
+      SEMAPHORE_DB_PATH: /var/lib/semaphore
+      SEMAPHORE_PLAYBOOK_PATH: /tmp/semaphore/
+      SEMAPHORE_ADMIN: admin
+      SEMAPHORE_ADMIN_NAME: admin
+      SEMAPHORE_ADMIN_EMAIL: admin@localhost
+      SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASSWORD}
+      SEMAPHORE_ACCESS_KEY_ENCRYPTION: ${SEMAPHORE_ACCESS_KEY_ENCRYPTION}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - semaphore-data:/var/lib/semaphore
+
+volumes:
+  semaphore-data:
