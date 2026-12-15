@@ -18,9 +18,17 @@ resource "twingate_remote_network" "homelab_network" {
   name = "homelab"
 }
 
-resource "twingate_resource" "example_resource" {
-  name              = "your-resource"
-  address           = "10.0.0.0" # Replace with your actual private IP or DNS name
+# Every *.dmitriyr.com name goes through Nginx Proxy Manager. The connector resolves
+# it with Pi-hole, so remote clients reach the same services as on the LAN.
+resource "twingate_resource" "dmitriyr_services" {
+  name              = "dmitriyr.com services"
+  address           = "*.dmitriyr.com"
+  remote_network_id = twingate_remote_network.homelab_network.id
+}
+
+resource "twingate_resource" "homelab_servers" {
+  name              = "homelab servers VLAN"
+  address           = "192.168.30.0/24"
   remote_network_id = twingate_remote_network.homelab_network.id
 }
 
