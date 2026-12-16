@@ -43,3 +43,7 @@ Sign in to Grafana as `admin`. The dashboard is under **Dashboards → Homelab**
 
 The update panels fill in after the next update run, and the Semaphore counts start
 from the day Prometheus is deployed.
+
+The dashboard JSON is generated: edit `monitoring/tools/build-dashboard.py`, rebuild it with
+`python3 monitoring/tools/build-dashboard.py monitoring/config/grafana/dashboards/homelab.json`,
+then re-run **Monitoring: setup** and restart the Grafana container.

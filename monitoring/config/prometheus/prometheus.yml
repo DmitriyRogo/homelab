@@ -9,6 +9,7 @@ scrape_configs:
 
   # Host stats: the Docker host (local exporter) and both Pi-holes (installed by Ansible).
   - job_name: node
+    honor_labels: true   # keep the host label the update playbooks write (see ansible/playbooks/tasks/report.yml)
     static_configs:
       - targets: ["127.0.0.1:9100"]
         labels: { host: docker }
