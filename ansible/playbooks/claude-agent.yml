@@ -55,6 +55,18 @@
         enabled: true
         state: started
 
+    # Cloud images only allow SSH keys. Allow passwords too, so you can SSH in from a
+    # terminal with the password set in Proxmox (VM -> Cloud-Init -> Password). sshd uses
+    # the first value it reads, so this 10- file wins over cloud-init's 50- file.
+    # Ansible keeps using its key.
+    - name: Allow SSH password logins
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-password.conf
+        content: "PasswordAuthentication yes\n"
+        mode: "0644"
+        validate: sshd -t -f %s
+      notify: Restart ssh
+
     - name: Agent user
       ansible.builtin.user:
         name: "{{ agent_user }}"
@@ -169,6 +181,11 @@
         daemon_reload: true
 
   handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+
     - name: Restart watchdog
       ansible.builtin.service:
         name: watchdog
