@@ -8,6 +8,7 @@ Gateway, firewall and DHCP server for every VLAN. DNS is handed out as the two P
 | 20 | iot | 192.168.20.0/24 | internet and Pi-hole only |
 | 30 | servers | 192.168.30.0/24 | internet, IoT (Home Assistant) |
 | 40 | guests | 192.168.40.0/24 | internet and Pi-hole only |
+| 50 | agents | 192.168.50.0/24 | internet, Pi-hole, and web services through the proxy ([`agents-vlan.rsc`](agents-vlan.rsc)) |
 
 - [`vlan-plan.md`](vlan-plan.md) is the runbook that moved the flat `192.168.200.0/24` network onto these VLANs, with the RouterOS scripts in [`vlan/`](vlan/).
 - [`iot-privacy.rsc`](iot-privacy.rsc) forces all IoT DNS through Pi-hole and blocks encrypted DNS that would bypass it.

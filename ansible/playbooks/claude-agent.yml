@@ -1,0 +1,167 @@
+# Set up (or update) Claude Code agent VMs created with agents/proxmox/new-agent.sh.
+# Safe to re-run any time. Run from Semaphore as "Claude agents: setup".
+#
+#   - user "claude" with passwordless sudo and Docker, so the agent can install things
+#   - Claude Code (native installer; it keeps itself updated)
+#   - claude-agent: a systemd user service running "claude remote-control" in autonomous
+#     mode (bypassPermissions: never asks before acting), restarted automatically on crash
+#     and after reboot
+#   - a hardware watchdog (Proxmox resets the VM if the OS hangs)
+#   - node-exporter plus Claude health metrics for the Grafana dashboard
+- name: Claude Code agents
+  hosts: agents
+  become: true
+  vars:
+    agent_user: claude
+  tasks:
+    - name: Packages
+      ansible.builtin.apt:
+        name: [acl, qemu-guest-agent, watchdog, prometheus-node-exporter, git, curl, ca-certificates,
+               tmux, jq, ripgrep, unzip, build-essential, python3, python3-venv, docker.io]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Guest agent, node-exporter and Docker running
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop: [qemu-guest-agent, prometheus-node-exporter, docker]
+
+    - name: Watchdog uses the VM's watchdog device
+      ansible.builtin.lineinfile:
+        path: /etc/watchdog.conf
+        regexp: '^#?\s*watchdog-device'
+        line: watchdog-device = /dev/watchdog
+      notify: Restart watchdog
+
+    - name: Load the watchdog driver at boot
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/watchdog.conf
+        content: "i6300esb\n"
+        mode: "0644"
+
+    - name: Watchdog enabled
+      ansible.builtin.service:
+        name: watchdog
+        enabled: true
+
+    - name: Agent user
+      ansible.builtin.user:
+        name: "{{ agent_user }}"
+        shell: /bin/bash
+        groups: [sudo, docker]
+        append: true
+      register: agent
+
+    - name: Agent may use sudo without a password
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/{{ agent_user }}"
+        content: "{{ agent_user }} ALL=(ALL) NOPASSWD:ALL\n"
+        mode: "0440"
+        validate: visudo -cf %s
+
+    - name: Keep the agent's services running without a login
+      ansible.builtin.command: "loginctl enable-linger {{ agent_user }}"
+      args:
+        creates: "/var/lib/systemd/linger/{{ agent_user }}"
+
+    - name: Work folder
+      ansible.builtin.file:
+        path: "{{ agent.home }}/work"
+        state: directory
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0755"
+
+    - name: Install Claude Code
+      ansible.builtin.shell: curl -fsSL https://claude.ai/install.sh | bash
+      args:
+        creates: "{{ agent.home }}/.local/bin/claude"
+      become_user: "{{ agent_user }}"
+
+    - name: Autonomous mode in the agent's Claude Code settings (keeps any other settings)
+      ansible.builtin.shell: |
+        set -e
+        f="$HOME/.claude/settings.json"
+        mkdir -p "$HOME/.claude"
+        [ -s "$f" ] || echo '{}' > "$f"
+        new=$(jq '.permissions.defaultMode = "bypassPermissions" | .skipDangerousModePermissionPrompt = true' "$f")
+        if [ "$new" != "$(cat "$f")" ]; then printf '%s\n' "$new" > "$f"; echo changed; fi
+      args:
+        executable: /bin/bash
+      become_user: "{{ agent_user }}"
+      register: settings
+      changed_when: "'changed' in settings.stdout"
+
+    - name: Service folder
+      ansible.builtin.file:
+        path: "{{ agent.home }}/.config/systemd/user"
+        state: directory
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0755"
+
+    - name: claude-agent service
+      ansible.builtin.copy:
+        src: ../../agents/files/claude-agent.service
+        dest: "{{ agent.home }}/.config/systemd/user/claude-agent.service"
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0644"
+      register: unit
+
+    - name: Enable claude-agent (starts once Claude Code is signed in)
+      ansible.builtin.systemd_service:
+        name: claude-agent
+        scope: user
+        enabled: true
+        state: "{{ 'restarted' if unit.changed else 'started' }}"
+        daemon_reload: true
+      become_user: "{{ agent_user }}"
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ agent.uid }}"
+
+    - name: Health metrics script
+      ansible.builtin.copy:
+        src: ../../agents/files/claude-agent-metrics
+        dest: /usr/local/bin/claude-agent-metrics
+        mode: "0755"
+
+    - name: Health metrics service and timer
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        content: "{{ item.content }}"
+        mode: "0644"
+      loop:
+        - name: claude-agent-metrics.service
+          content: |
+            [Unit]
+            Description=Write Claude Code health metrics
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/local/bin/claude-agent-metrics
+        - name: claude-agent-metrics.timer
+          content: |
+            [Unit]
+            Description=Write Claude Code health metrics every 30 seconds
+            [Timer]
+            OnBootSec=30
+            OnUnitActiveSec=30
+            AccuracySec=5
+            [Install]
+            WantedBy=timers.target
+
+    - name: Health metrics timer running
+      ansible.builtin.systemd_service:
+        name: claude-agent-metrics.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart watchdog
+      ansible.builtin.service:
+        name: watchdog
+        state: restarted

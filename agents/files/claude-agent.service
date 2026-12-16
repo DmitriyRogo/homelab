@@ -1,0 +1,23 @@
+# Keeps Claude Code's Remote Control server running for this user, so the agent can be
+# reached from the Claude app at any time. Restarts on crash and after every reboot
+# (lingering is enabled, so it runs without anyone logged in).
+# Installed by ansible/playbooks/claude-agent.yml as a systemd *user* service.
+[Unit]
+Description=Claude Code Remote Control
+After=network-online.target
+Wants=network-online.target
+# Waits for the one-time sign-in (see agents/README.md).
+ConditionPathExists=%h/.claude/.credentials.json
+
+[Service]
+WorkingDirectory=%h/work
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# "script" gives Claude Code the terminal it expects when started by systemd.
+# Autonomous: sessions start in bypassPermissions mode and never ask before acting.
+# The VLAN 50 firewall is what limits what the agent can reach.
+ExecStart=/usr/bin/script --quiet --return --flush --command "claude remote-control --permission-mode bypassPermissions" /dev/null
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

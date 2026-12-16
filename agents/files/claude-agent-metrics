@@ -1,0 +1,40 @@
+#!/bin/sh
+# Writes Claude Code health for node-exporter's textfile collector (read by Prometheus).
+# Run by claude-agent-metrics.timer every 30 seconds.
+set -u
+user=claude
+dir=/var/lib/prometheus/node-exporter
+out="$dir/claude_agent.prom"
+home=$(getent passwd "$user" | cut -d: -f6)
+uid=$(id -u "$user")
+usvc() { runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user "$@" 2>/dev/null; }
+
+svc=0; usvc is-active --quiet claude-agent && svc=1
+proc=0; pgrep -u "$user" -f "claude remote-control" >/dev/null 2>&1 && proc=1
+login=0; [ -s "$home/.claude/.credentials.json" ] && login=1
+restarts=$(usvc show -p NRestarts --value claude-agent || echo 0)
+since=$(usvc show -p ActiveEnterTimestamp --value claude-agent)
+started=0; [ -n "$since" ] && started=$(date -d "$since" +%s 2>/dev/null || echo 0)
+version=$(runuser -u "$user" -- "$home/.local/bin/claude" --version 2>/dev/null | awk '{print $1}')
+
+cat > "$out.tmp" <<METRICS
+# HELP claude_agent_service_up 1 if the claude-agent systemd service is active.
+# TYPE claude_agent_service_up gauge
+claude_agent_service_up $svc
+# HELP claude_agent_process_up 1 if a "claude remote-control" process is running.
+# TYPE claude_agent_process_up gauge
+claude_agent_process_up $proc
+# HELP claude_agent_signed_in 1 if Claude Code has stored sign-in credentials.
+# TYPE claude_agent_signed_in gauge
+claude_agent_signed_in $login
+# HELP claude_agent_restarts_total Times systemd restarted the service since it was last started by hand or boot.
+# TYPE claude_agent_restarts_total counter
+claude_agent_restarts_total ${restarts:-0}
+# HELP claude_agent_started_timestamp_seconds When the service last started.
+# TYPE claude_agent_started_timestamp_seconds gauge
+claude_agent_started_timestamp_seconds ${started:-0}
+# HELP claude_agent_info Claude Code version.
+# TYPE claude_agent_info gauge
+claude_agent_info{version="${version:-unknown}"} 1
+METRICS
+mv "$out.tmp" "$out"

@@ -407,8 +407,8 @@
     },
     {
       "type": "stat",
-      "title": "Proxmox load",
-      "description": "",
+      "title": "Claude agents",
+      "description": "Agent VMs that are unreachable, or where Claude Code's Remote Control is not running.",
       "id": 6,
       "datasource": {
         "type": "prometheus",
@@ -426,48 +426,39 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "pve_cpu_usage_ratio{id=~\"node/.*\"}",
-          "legendFormat": "CPU",
+          "expr": "((count(up{job=\"agents\"} == 0) or vector(0)) + (count(claude_agent_process_up{job=\"agents\"} == 0) or vector(0))) or vector(0)",
+          "legendFormat": "",
           "instant": true,
           "range": false,
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "pve_memory_usage_bytes{id=~\"node/.*\"} / pve_memory_size_bytes{id=~\"node/.*\"}",
-          "legendFormat": "Memory",
-          "instant": true,
-          "range": false,
-          "refId": "B"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "All ready",
+                  "color": "semi-dark-green"
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "semi-dark-green",
-                "value": null
-              },
-              {
-                "color": "semi-dark-orange",
-                "value": 0.75
-              },
-              {
                 "color": "semi-dark-red",
-                "value": 0.9
+                "value": null
               }
             ]
           },
           "color": {
             "mode": "thresholds"
           },
-          "unit": "percentunit",
+          "unit": "suffix: down",
           "decimals": 0
         },
         "overrides": []
@@ -480,15 +471,14 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
+        "colorMode": "background_solid",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "orientation": "auto",
         "justifyMode": "center",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "titleSize": 12,
           "valueSize": 22
         }
       }
@@ -645,8 +635,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "semi-dark-green",
+                "color": "semi-dark-red",
                 "value": null
+              },
+              {
+                "color": "semi-dark-green",
+                "value": 1
               }
             ]
           },
@@ -1114,7 +1108,7 @@
     },
     {
       "type": "row",
-      "title": "Updates (Ansible / Semaphore)",
+      "title": "Claude agents",
       "id": 15,
       "collapsed": false,
       "gridPos": {
@@ -1126,8 +1120,9 @@
       "panels": []
     },
     {
-      "type": "table",
-      "title": "Last run per host",
+      "type": "stat",
+      "title": "Status",
+      "description": "Claude ready = the VM answers and Claude Code's Remote Control is running. Claude stopped = the VM is up but the service isn't (not signed in yet, or crashing). VM offline = no answer from the VM.",
       "id": 16,
       "datasource": {
         "type": "prometheus",
@@ -1136,6 +1131,627 @@
       "gridPos": {
         "x": 0,
         "y": 28,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(up{job=\"agents\"} + on(host) group_left() max by (host) (claude_agent_process_up{job=\"agents\"})) or up{job=\"agents\"}",
+          "legendFormat": "{{host}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "2": {
+                  "text": "Claude ready",
+                  "color": "semi-dark-green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Claude stopped",
+                  "color": "semi-dark-orange",
+                  "index": 1
+                },
+                "0": {
+                  "text": "VM offline",
+                  "color": "semi-dark-red",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "auto",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 15,
+          "valueSize": 14
+        },
+        "minVizWidth": 140,
+        "minVizHeight": 0
+      }
+    },
+    {
+      "type": "table",
+      "title": "Details",
+      "id": 17,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (label_replace(pve_up{id=~\"qemu/.*\"} * on(id) group_left(name) pve_guest_info{name=~\"claude-.*\"}, \"host\", \"$1\", \"name\", \"(.*)\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (up{job=\"agents\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (claude_agent_process_up{job=\"agents\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (claude_agent_signed_in{job=\"agents\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host, version) (claude_agent_info{job=\"agents\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (increase(claude_agent_restarts_total{job=\"agents\"}[24h]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (time() - claude_agent_started_timestamp_seconds{job=\"agents\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (1 - avg by (host) (rate(node_cpu_seconds_total{job=\"agents\",mode=\"idle\"}[5m])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "H"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (1 - node_memory_MemAvailable_bytes{job=\"agents\"} / node_memory_MemTotal_bytes{job=\"agents\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "I"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value #E": true
+            },
+            "indexByName": {
+              "host": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "version": 5,
+              "Value #F": 6,
+              "Value #G": 7,
+              "Value #H": 8,
+              "Value #I": 9
+            },
+            "renameByName": {
+              "host": "Agent",
+              "Value #A": "VM (Proxmox)",
+              "Value #B": "Reachable",
+              "Value #C": "Claude Code",
+              "Value #D": "Signed in",
+              "version": "Version",
+              "Value #F": "Restarts (24h)",
+              "Value #G": "Claude up for",
+              "Value #H": "CPU",
+              "Value #I": "Memory"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "VM (Proxmox)"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Running",
+                        "color": "semi-dark-green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "Stopped",
+                        "color": "semi-dark-red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reachable"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Yes",
+                        "color": "semi-dark-green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "No",
+                        "color": "semi-dark-red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Claude Code"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Running",
+                        "color": "semi-dark-green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "Stopped",
+                        "color": "semi-dark-red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Signed in"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Yes",
+                        "color": "semi-dark-green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "No",
+                        "color": "semi-dark-orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Restarts (24h)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "semi-dark-orange",
+                      "value": 3
+                    },
+                    {
+                      "color": "semi-dark-red",
+                      "value": 10
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Claude up for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "CPU|Memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "semi-dark-green",
+                      "value": null
+                    },
+                    {
+                      "color": "semi-dark-orange",
+                      "value": 0.75
+                    },
+                    {
+                      "color": "semi-dark-red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "color"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Agent",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "History",
+      "description": "",
+      "id": 18,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) ((up{job=\"agents\"} + on(host) group_left() max by (host) (claude_agent_process_up{job=\"agents\"})) or up{job=\"agents\"})",
+          "legendFormat": "{{host}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "2": {
+                  "text": "Claude ready",
+                  "color": "semi-dark-green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Claude stopped",
+                  "color": "semi-dark-orange",
+                  "index": 1
+                },
+                "0": {
+                  "text": "VM offline",
+                  "color": "semi-dark-red",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-red",
+                "value": null
+              },
+              {
+                "color": "semi-dark-orange",
+                "value": 1
+              },
+              {
+                "color": "semi-dark-green",
+                "value": 2
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "rowHeight": 0.75,
+        "mergeValues": true,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Updates (Ansible / Semaphore)",
+      "id": 19,
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Last run per host",
+      "id": 20,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
         "w": 16,
         "h": 7
       },
@@ -1305,14 +1921,14 @@
       "type": "stat",
       "title": "Semaphore runs, last 30 days",
       "description": "Counted from when Prometheus was first deployed.",
-      "id": 17,
+      "id": 21,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 28,
+        "y": 44,
         "w": 8,
         "h": 7
       },
@@ -1394,11 +2010,11 @@
     {
       "type": "row",
       "title": "Proxmox",
-      "id": 18,
+      "id": 22,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 51,
         "w": 24,
         "h": 1
       },
@@ -1408,15 +2024,15 @@
       "type": "stat",
       "title": "VMs and containers",
       "description": "",
-      "id": 19,
+      "id": 23,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
-        "w": 16,
+        "y": 52,
+        "w": 12,
         "h": 5
       },
       "targets": [
@@ -1490,17 +2106,105 @@
       }
     },
     {
+      "type": "stat",
+      "title": "Proxmox load",
+      "description": "",
+      "id": 24,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "pve_cpu_usage_ratio{id=~\"node/.*\"}",
+          "legendFormat": "CPU",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "pve_memory_usage_bytes{id=~\"node/.*\"} / pve_memory_size_bytes{id=~\"node/.*\"}",
+          "legendFormat": "Memory",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-green",
+                "value": null
+              },
+              {
+                "color": "semi-dark-orange",
+                "value": 0.75
+              },
+              {
+                "color": "semi-dark-red",
+                "value": 0.9
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percentunit",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "auto",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 22
+        }
+      }
+    },
+    {
       "type": "table",
       "title": "Storage used",
       "description": "",
-      "id": 20,
+      "id": 25,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 36,
+        "y": 52,
         "w": 8,
         "h": 5
       },
@@ -1621,14 +2325,14 @@
       "type": "timeseries",
       "title": "Guest CPU",
       "description": "",
-      "id": 21,
+      "id": 26,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 57,
         "w": 12,
         "h": 8
       },
@@ -1680,14 +2384,14 @@
       "type": "timeseries",
       "title": "Guest memory",
       "description": "",
-      "id": 22,
+      "id": 27,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 41,
+        "y": 57,
         "w": 12,
         "h": 8
       },
@@ -1738,11 +2442,11 @@
     {
       "type": "row",
       "title": "Hosts",
-      "id": 23,
+      "id": 28,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 65,
         "w": 24,
         "h": 1
       },
@@ -1752,14 +2456,14 @@
       "type": "timeseries",
       "title": "CPU",
       "description": "",
-      "id": 24,
+      "id": 29,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 66,
         "w": 8,
         "h": 8
       },
@@ -1813,14 +2517,14 @@
       "type": "timeseries",
       "title": "Memory used",
       "description": "",
-      "id": 25,
+      "id": 30,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 8,
-        "y": 50,
+        "y": 66,
         "w": 8,
         "h": 8
       },
@@ -1874,14 +2578,14 @@
       "type": "table",
       "title": "Disk used",
       "description": "",
-      "id": 26,
+      "id": 31,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 50,
+        "y": 66,
         "w": 8,
         "h": 5
       },
@@ -2002,14 +2706,14 @@
       "type": "stat",
       "title": "Uptime",
       "description": "",
-      "id": 27,
+      "id": 32,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 55,
+        "y": 71,
         "w": 8,
         "h": 3
       },

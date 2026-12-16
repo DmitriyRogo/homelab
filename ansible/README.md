@@ -13,8 +13,9 @@ Hosts are in [`inventory.yml`](inventory.yml). Both playbooks take `target` (an 
 | --- | --- | --- |
 | Pi-hole: backup | `target: pihole_backup` | `0 3 * * 0` (Sun 3 AM) |
 | Pi-hole: primary | `target: pihole_primary` | `0 3 * * 3` (Wed 3 AM) |
-| Servers: OS updates | `target: servers` | `0 4 * * 6` (Sat 4 AM) |
+| Servers: OS updates | `target: servers:agents` | `0 4 * * 6` (Sat 4 AM) |
 | Monitoring: setup | playbook `monitoring-setup.yml`, no target | none, run by hand |
+| Claude agents: setup | playbook `claude-agent.yml`, no target | none, run by hand (see [`agents/`](../agents/README.md)) |
 
 The backup goes first so a bad update only ever hits the Pi-hole that isn't the main one.
 

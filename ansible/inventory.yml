@@ -21,6 +21,12 @@ all:
         docker:
           ansible_host: 192.168.30.11
           delayed_reboot: true   # runs Semaphore; reboot after the run instead of during it
+    agents:       # Claude Code VMs on VLAN 50, created with agents/proxmox/new-agent.sh
+      hosts:
+        claude-1:
+          ansible_host: 192.168.50.21
+        claude-2:
+          ansible_host: 192.168.50.22
     monitoring:   # runs Prometheus/Grafana; update results are recorded here
       hosts:
         docker:

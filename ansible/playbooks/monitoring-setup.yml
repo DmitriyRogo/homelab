@@ -35,7 +35,7 @@
         path: "/opt/monitoring/{{ item }}"
         state: directory
         mode: "0755"
-      loop: [prometheus, blackbox, grafana, secrets]
+      loop: [prometheus, prometheus/targets, blackbox, grafana, secrets]
 
     - name: Copy config
       ansible.builtin.copy:
@@ -44,6 +44,18 @@
         mode: preserve
         directory_mode: "0755"
       register: config_files
+
+    - name: Prometheus targets for the Claude agent VMs (from the inventory)
+      ansible.builtin.copy:
+        dest: /opt/monitoring/prometheus/targets/agents.yml
+        mode: "0644"
+        content: |
+          {% for h in groups.get('agents', []) %}
+          - targets: ["{{ hostvars[h].ansible_host }}:9100"]
+            labels: { host: "{{ h }}" }
+          {% else %}
+          []
+          {% endfor %}
 
     - name: Folder for update results (read by node-exporter)
       ansible.builtin.file:
