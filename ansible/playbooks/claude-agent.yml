@@ -42,10 +42,18 @@
         content: "i6300esb\n"
         mode: "0644"
 
-    - name: Watchdog enabled
+    # modules-load.d only applies at boot, so load the driver now too. Without
+    # /dev/watchdog the watchdog daemon fails to start.
+    - name: Load the watchdog driver now
+      ansible.builtin.command: modprobe i6300esb
+      args:
+        creates: /dev/watchdog
+
+    - name: Watchdog enabled and running
       ansible.builtin.service:
         name: watchdog
         enabled: true
+        state: started
 
     - name: Agent user
       ansible.builtin.user:
