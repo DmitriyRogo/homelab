@@ -5,7 +5,7 @@
 #
 # Extra vars (set per Semaphore template):
 #   target      pihole_backup | pihole_primary   (required)
-#   notify_url  optional ntfy topic URL, e.g. https://ntfy.sh/<your-secret-topic>
+#   notify_url  optional ntfy topic URL, e.g. https://ntfy.dmitriyr.com/<topic>
 - name: Pi-hole update ({{ target }})
   hosts: "{{ target }}"
   serial: 1

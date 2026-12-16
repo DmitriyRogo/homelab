@@ -1,0 +1,28 @@
+# ntfy: self-hosted push notifications (Semaphore/Ansible run results, etc.).
+# Deploy as a Portainer stack on the Docker host. Reached at https://ntfy.dmitriyr.com
+# through Nginx Proxy Manager; only listens on the Docker host itself.
+#
+# iPhone push: Apple only delivers notifications through a public relay, so
+# NTFY_UPSTREAM_BASE_URL forwards a "poll now" ping to ntfy.sh. The ping holds only a
+# hash of the topic, never the message; the app then fetches the message from this server.
+# The phone has to reach ntfy.dmitriyr.com to read it (at home, or away via Twingate).
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.4
+    container_name: ntfy
+    command: serve
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2586:80"
+    environment:
+      NTFY_BASE_URL: https://ntfy.dmitriyr.com
+      NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_CACHE_DURATION: 72h
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ntfy-data:/var/lib/ntfy
+
+volumes:
+  ntfy-data:

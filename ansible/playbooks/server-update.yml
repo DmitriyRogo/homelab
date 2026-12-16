@@ -3,7 +3,7 @@
 #
 # Extra vars:
 #   target      inventory group or host, default "servers"
-#   notify_url  optional ntfy topic URL
+#   notify_url  optional ntfy topic URL, e.g. https://ntfy.dmitriyr.com/<topic>
 - name: Server OS update ({{ target | default('servers') }})
   hosts: "{{ target | default('servers') }}"
   serial: 1
