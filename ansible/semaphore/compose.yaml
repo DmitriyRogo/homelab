@@ -22,6 +22,7 @@ services:
       SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASSWORD}
       SEMAPHORE_ACCESS_KEY_ENCRYPTION: ${SEMAPHORE_ACCESS_KEY_ENCRYPTION}
       TZ: ${TZ:-UTC}
+      SEMAPHORE_SCHEDULE_TIMEZONE: ${TZ:-UTC}   # schedules use UTC without this
     volumes:
       - semaphore-data:/var/lib/semaphore
 
