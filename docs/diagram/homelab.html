@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- Source for docs/diagram/homelab.png. Render: see docs/diagram/README.md -->
+<html><head><meta charset="utf-8">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;
+ --trusted:#3b82f6;--iot:#f59e0b;--servers:#10b981;--guests:#64748b;--agents:#a855f7;--edge:#f97316}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",system-ui,sans-serif;width:1400px;padding:36px 40px 40px}
+h1{margin:0;font-size:34px;letter-spacing:-.5px} .sub{color:var(--muted);margin:6px 0 26px;font-size:16px}
+img.i{width:34px;height:34px;object-fit:contain;flex:none;background:#f1f5f9;border-radius:8px;padding:4px}
+.host .t img,.goal .icons img{background:#f1f5f9;border-radius:6px;padding:3px}
+.app{display:flex;align-items:center;gap:10px;background:#0b1222;border:1px solid #334155;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600}
+.app small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.row{display:flex;gap:16px;align-items:stretch}
+.edge{justify-content:center;align-items:center;margin-bottom:10px}
+.pill{background:var(--card);border:2px solid var(--edge);border-radius:14px;padding:10px 16px}
+.internet{font-size:28px;padding:10px 20px;border-radius:50px;border:2px dashed var(--muted);background:transparent;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700}
+.arrow{color:var(--muted);font-size:26px}
+.router{border-color:#ef4444}
+.down{text-align:center;color:var(--muted);font-size:13px;margin:4px 0 10px;letter-spacing:2px}
+.zone{border-radius:16px;padding:14px;background:var(--card);border-top:5px solid var(--c);display:flex;flex-direction:column;gap:10px}
+.zone h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:baseline}
+.zone h3 span{font-size:12px;color:var(--c);font-weight:700}
+.reach{font-size:12px;color:var(--muted);border-top:1px dashed #334155;padding-top:8px;margin-top:auto}
+.reach b{color:var(--c)}
+.dev{font-size:13px;color:var(--text);background:#0b1222;border-radius:8px;padding:8px 10px}
+.host{border:1px solid #334155;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.host .t{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.host .t img{width:24px;height:24px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+h2{font-size:20px;margin:30px 0 12px}
+.goals{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.goal{background:var(--card);border-radius:14px;padding:14px 16px;border-left:5px solid var(--g)}
+.goal h4{margin:0 0 4px;font-size:16px}
+.goal p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.4}
+.goal .icons{display:flex;gap:8px;align-items:center}
+.goal .icons img{width:28px;height:28px}
+.legend{font-size:12px;color:var(--muted);margin-top:18px}
+</style></head><body>
+<script>const I=n=>`https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/${n}.svg`</script>
+<h1>🏡 Dmitriy's Homelab</h1>
+<div class="sub">Segmented home network · self-hosted apps · automated updates · full monitoring · always-on AI agents</div>
+
+<div class="row edge">
+  <div class="app pill"><img class="i" data-i="cloudflare"><div>Cloudflare<small>DNS · wildcard TLS cert</small></div></div>
+  <div class="app pill"><img class="i" data-i="twingate"><div>Twingate<small>zero-trust remote access</small></div></div>
+  <div class="arrow">→</div>
+  <div class="internet">🌐 Internet</div>
+  <div class="arrow">→</div>
+  <div class="app pill router"><img class="i" data-i="mikrotik"><div>MikroTik router<small>firewall · DHCP · 5 VLANs · no open ports</small></div></div>
+</div>
+<div class="down">▼ &nbsp; EVERY ZONE IS ITS OWN VLAN, AND THE FIREWALL DECIDES WHO TALKS TO WHOM &nbsp; ▼</div>
+
+<div class="row">
+  <div class="zone" style="--c:var(--trusted);flex:1">
+    <h3>🏠 Trusted <span>VLAN 10</span></h3>
+    <div class="dev">💻 Computers</div><div class="dev">📱 Phones &amp; tablets</div><div class="dev" style="color:var(--muted);background:transparent;padding:4px 2px;font-size:12px;line-height:1.5">My own devices. The only zone allowed to manage the servers and open every app.</div>
+    <div class="reach"><b>Reaches:</b> everything</div>
+  </div>
+
+  <div class="zone" style="--c:var(--servers);flex:3.4">
+    <h3>🖥️ Servers <span>VLAN 30</span></h3>
+    <div class="row" style="gap:10px">
+      <div class="host" style="flex:2.3">
+        <div class="t"><img data-i="proxmox">Proxmox VE</div>
+        <div class="host" style="border-style:dashed">
+          <div class="t"><img data-i="docker">Docker host</div>
+          <div class="grid">
+            <div class="app"><img class="i" data-i="nginx-proxy-manager"><div>Nginx Proxy Manager<small>https://*.dmitriyr.com</small></div></div>
+            <div class="app"><img class="i" data-i="home-assistant"><div>Home Assistant<small>smart home hub</small></div></div>
+            <div class="app"><img class="i" data-i="portainer"><div>Portainer<small>container management</small></div></div>
+            <div class="app"><img class="i" data-i="semaphore"><div>Semaphore + Ansible<small>scheduled playbooks</small></div></div>
+            <div class="app"><img class="i" data-i="prometheus"><div>Prometheus<small>metrics &amp; uptime checks</small></div></div>
+            <div class="app"><img class="i" data-i="grafana"><div>Grafana<small>status dashboard</small></div></div>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="app"><img class="i" data-i="pi-hole"><div>Pi-hole backup<small>LXC container</small></div></div>
+          <div class="app"><img class="i" src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pi-alert.png"><div>Pi.Alert<small>alerts on new devices</small></div></div>
+        </div>
+      </div>
+      <div class="host" style="flex:1">
+        <div class="t"><img data-i="raspberry-pi">Raspberry Pi</div>
+        <div class="app"><img class="i" data-i="pi-hole"><div>Pi-hole primary<small>DNS + ad &amp; tracker blocking</small></div></div>
+        <div style="text-align:center;color:var(--muted);font-size:12px">⇣ nebula-sync every 30 min ⇣<br>keeps both Pi-holes identical</div>
+      </div>
+    </div>
+    <div class="reach"><b>Reaches:</b> internet · IoT (Home Assistant control)</div>
+  </div>
+
+  <div style="flex:1.25;display:flex;flex-direction:column;gap:16px">
+    <div class="zone" style="--c:var(--iot)">
+      <h3>💡 IoT <span>VLAN 20</span></h3>
+      <div class="dev">📺 TV · 🔊 speakers · 💡 lights · 🌬️ sensors</div>
+      <div class="reach"><b>Reaches:</b> internet only · DNS forced through Pi-hole</div>
+    </div>
+    <div class="zone" style="--c:var(--guests)">
+      <h3>🧳 Guests <span>VLAN 40</span></h3>
+      <div class="dev">📶 Guest Wi-Fi · visitors' devices</div>
+      <div class="reach"><b>Reaches:</b> internet only</div>
+    </div>
+    <div class="zone" style="--c:var(--agents)">
+      <h3>🤖 Agents <span>VLAN 50</span></h3>
+      <div class="app"><img class="i" data-i="claude-ai"><div>2× Claude Code VMs<small>on Proxmox · Remote Control · auto-restart</small></div></div>
+      <div class="reach"><b>Reaches:</b> internet · web apps via the proxy</div>
+    </div>
+  </div>
+</div>
+
+<h2>What it achieves</h2>
+<div class="goals">
+  <div class="goal" style="--g:#ef4444"><h4>🔒 Security</h4><p>Devices are split into zones. Smart gadgets, guests and AI agents can't reach my computers or servers, nothing is exposed to the internet, and Pi.Alert flags any new device.</p><div class="icons"><img data-i="mikrotik"><img data-i="twingate"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pi-alert.png"></div></div>
+  <div class="goal" style="--g:#f59e0b"><h4>🕵️ Privacy</h4><p>Two synced Pi-holes block ads, trackers and TV telemetry for every device. IoT can't sneak around them with its own DNS.</p><div class="icons"><img data-i="pi-hole"></div></div>
+  <div class="goal" style="--g:#3b82f6"><h4>🌐 Easy access</h4><p>Every app has a real HTTPS name on dmitriyr.com with a trusted certificate, at home or away.</p><div class="icons"><img data-i="nginx-proxy-manager"><img data-i="cloudflare"><img data-i="lets-encrypt"></div></div>
+  <div class="goal" style="--g:#ec4899"><h4>⚙️ Automation</h4><p>Everything is configured by Ansible playbooks in this repo. Semaphore runs OS updates and Pi-hole upkeep on a schedule.</p><div class="icons"><img data-i="ansible"><img data-i="semaphore"></div></div>
+  <div class="goal" style="--g:#10b981"><h4>📈 Visibility</h4><p>One dashboard shows site uptime, DNS health, host load and whether the last updates passed.</p><div class="icons"><img data-i="prometheus"><img data-i="grafana"></div></div>
+  <div class="goal" style="--g:#a855f7"><h4>🤖 AI agents</h4><p>Always-on Claude Code machines I can hand work to from my phone, fenced into their own VLAN and watched in Grafana.</p><div class="icons"><img data-i="claude-ai"><img data-i="proxmox"></div></div>
+</div>
+<div class="legend">Icons: <a style="color:var(--muted)">homarr-labs/dashboard-icons</a>. Diagram source: docs/diagram/homelab.html</div>
+<script>document.querySelectorAll('img[data-i]').forEach(e=>e.src=I(e.dataset.i))</script>
+</body></html>
