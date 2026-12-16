@@ -87,6 +87,16 @@
       args:
         creates: "/var/lib/systemd/linger/{{ agent_user }}"
 
+    # "sudo -iu claude" doesn't set this, and "systemctl --user" needs it.
+    - name: systemctl --user works after sudo -iu claude
+      ansible.builtin.lineinfile:
+        path: "/home/{{ agent_user }}/.bashrc"
+        line: 'export XDG_RUNTIME_DIR="/run/user/$(id -u)"'
+        create: true
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0644"
+
     - name: Work folder
       ansible.builtin.file:
         path: "{{ agent.home }}/work"
