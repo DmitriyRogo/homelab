@@ -74,7 +74,10 @@ h2{font-size:20px;margin:30px 0 12px}
             <div class="app"><img class="i" data-i="grafana"><div>Grafana<small>status dashboard</small></div></div>
           </div>
         </div>
-        <div class="app"><img class="i" data-i="pi-hole"><div>Pi-hole backup<small>LXC container</small></div></div>
+        <div class="grid">
+          <div class="app"><img class="i" data-i="pi-hole"><div>Pi-hole backup<small>LXC container</small></div></div>
+          <div class="app"><img class="i" src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pi-alert.png"><div>Pi.Alert<small>alerts on new devices</small></div></div>
+        </div>
       </div>
       <div class="host" style="flex:1">
         <div class="t"><img data-i="raspberry-pi">Raspberry Pi</div>
@@ -106,7 +109,7 @@ h2{font-size:20px;margin:30px 0 12px}
 
 <h2>What it achieves</h2>
 <div class="goals">
-  <div class="goal" style="--g:#ef4444"><h4>🔒 Security</h4><p>Devices are split into zones. Smart gadgets, guests and AI agents can't reach my computers or servers, and nothing is exposed to the internet.</p><div class="icons"><img data-i="mikrotik"><img data-i="twingate"></div></div>
+  <div class="goal" style="--g:#ef4444"><h4>🔒 Security</h4><p>Devices are split into zones. Smart gadgets, guests and AI agents can't reach my computers or servers, nothing is exposed to the internet, and Pi.Alert flags any new device.</p><div class="icons"><img data-i="mikrotik"><img data-i="twingate"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pi-alert.png"></div></div>
   <div class="goal" style="--g:#f59e0b"><h4>🕵️ Privacy</h4><p>Two synced Pi-holes block ads, trackers and TV telemetry for every device. IoT can't sneak around them with its own DNS.</p><div class="icons"><img data-i="pi-hole"></div></div>
   <div class="goal" style="--g:#3b82f6"><h4>🌐 Easy access</h4><p>Every app has a real HTTPS name on dmitriyr.com with a trusted certificate, at home or away.</p><div class="icons"><img data-i="nginx-proxy-manager"><img data-i="cloudflare"><img data-i="lets-encrypt"></div></div>
   <div class="goal" style="--g:#ec4899"><h4>⚙️ Automation</h4><p>Everything is configured by Ansible playbooks in this repo. Semaphore runs OS updates and Pi-hole upkeep on a schedule.</p><div class="icons"><img data-i="ansible"><img data-i="semaphore"></div></div>
