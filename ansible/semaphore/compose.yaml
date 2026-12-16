@@ -26,6 +26,7 @@ services:
       SEMAPHORE_METRICS_USERNAME: prometheus
       SEMAPHORE_METRICS_PASSWORD: ${SEMAPHORE_METRICS_PASSWORD}
       TZ: ${TZ:-UTC}
+      SEMAPHORE_SCHEDULE_TIMEZONE: ${TZ:-UTC}   # schedules use UTC without this
     volumes:
       - semaphore-data:/var/lib/semaphore
 
