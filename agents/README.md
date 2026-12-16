@@ -10,8 +10,14 @@ machines you own (download, install, reach homelab services) instead of in the c
 - **VMs:** cloned from a Debian 13 cloud-init template. `claude-N` is VM `50N` at
   `192.168.50.(20+N)`. Each starts at boot and has a hardware watchdog.
 - **Claude Code:** user `claude` (passwordless sudo, Docker). `claude-agent` is a systemd
-  user service running `claude remote-control` in `~/work`. It restarts automatically on
-  crash and after reboot.
+  user service running `claude remote-control --permission-mode bypassPermissions` in
+  `~/work`: fully autonomous, it never asks before running commands or editing files.
+  It restarts automatically on crash and after reboot.
+- **Why that's OK here:** the agent can do anything *inside its VM*, so the VM is the
+  boundary. It can't reach your devices, the router or other servers (VLAN 50), uses its own
+  keys and tokens, and can be rolled back from a Proxmox snapshot. Don't put personal
+  credentials on it. Anything it reads from the internet could steer it, so only give it
+  access it would be fine to lose.
 - **Monitoring:** the Grafana dashboard's **Claude agents** section shows each VM's
   status, whether Claude Code is running and signed in, its version and restarts.
 
@@ -39,7 +45,7 @@ machines you own (download, install, reach homelab services) instead of in the c
    ```bash
    sudo -iu claude
    cd ~/work && claude              # sign in, trust the folder, then /exit
-   claude remote-control            # accept any prompt, then Ctrl+C
+   claude remote-control --permission-mode bypassPermissions   # accept the prompts, then Ctrl+C
    systemctl --user start claude-agent
    ```
    From then on it shows up in the Claude app under Remote Control and stays running.

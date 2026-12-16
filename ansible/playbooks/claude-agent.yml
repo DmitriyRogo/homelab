@@ -3,8 +3,9 @@
 #
 #   - user "claude" with passwordless sudo and Docker, so the agent can install things
 #   - Claude Code (native installer; it keeps itself updated)
-#   - claude-agent: a systemd user service running "claude remote-control", restarted
-#     automatically on crash and after reboot
+#   - claude-agent: a systemd user service running "claude remote-control" in autonomous
+#     mode (bypassPermissions: never asks before acting), restarted automatically on crash
+#     and after reboot
 #   - a hardware watchdog (Proxmox resets the VM if the OS hangs)
 #   - node-exporter plus Claude health metrics for the Grafana dashboard
 - name: Claude Code agents
@@ -79,6 +80,20 @@
       args:
         creates: "{{ agent.home }}/.local/bin/claude"
       become_user: "{{ agent_user }}"
+
+    - name: Autonomous mode in the agent's Claude Code settings (keeps any other settings)
+      ansible.builtin.shell: |
+        set -e
+        f="$HOME/.claude/settings.json"
+        mkdir -p "$HOME/.claude"
+        [ -s "$f" ] || echo '{}' > "$f"
+        new=$(jq '.permissions.defaultMode = "bypassPermissions" | .skipDangerousModePermissionPrompt = true' "$f")
+        if [ "$new" != "$(cat "$f")" ]; then printf '%s\n' "$new" > "$f"; echo changed; fi
+      args:
+        executable: /bin/bash
+      become_user: "{{ agent_user }}"
+      register: settings
+      changed_when: "'changed' in settings.stdout"
 
     - name: Service folder
       ansible.builtin.file:
