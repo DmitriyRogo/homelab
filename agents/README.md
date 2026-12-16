@@ -41,7 +41,9 @@ machines you own (download, install, reach homelab services) instead of in the c
    (`claude-1` and `claude-2` are already there).
 3. In Semaphore, run **Claude agents: setup**, then **Monitoring: setup** (adds it to
    Prometheus).
-4. **Sign in once.** In the VM's Proxmox console (log in as `ansible`), or over SSH:
+4. **Sign in once.** Give `ansible` a password (Proxmox: VM → Cloud-Init → Password →
+   Regenerate Image → reboot; then `ssh-keygen -R <ip>` on your laptop, since the host key
+   changes). Then `ssh ansible@192.168.50.2N` from a terminal and:
    ```bash
    sudo -iu claude
    cd ~/work && claude              # sign in, trust the folder, then /exit
