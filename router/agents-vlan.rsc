@@ -30,7 +30,8 @@
 
 # --- 3. Router: DHCP only (no admin access; agents are not in the LAN list) ---
 /ip firewall filter add chain=input action=accept protocol=udp dst-port=67 in-interface-list=AGENTS \
-    comment="agents: dhcp" place-before=[find comment="defconf: drop all not coming from LAN"]
+    comment="agents: dhcp"
+/ip firewall filter move [find comment="agents: dhcp"] destination=[find comment="defconf: drop all not coming from LAN"]
 
 # --- 4. Forwarding. Pi-hole DNS is already allowed for everyone by the "all: Pi-hole DNS" rules.
 /ip firewall filter

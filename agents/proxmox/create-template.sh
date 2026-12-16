@@ -16,7 +16,7 @@ DISK_SIZE=${DISK_SIZE:-32G}
 IMAGE_URL=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2
 : "${ANSIBLE_PUBKEY:?set ANSIBLE_PUBKEY to the contents of your ansible.pub}"
 
-if ! grep -A3 "iface ${BRIDGE}" /etc/network/interfaces | grep -q "bridge-vlan-aware yes"; then
+if [ "$(cat /sys/class/net/${BRIDGE}/bridge/vlan_filtering 2>/dev/null)" != "1" ]; then
   echo "${BRIDGE} is not VLAN aware. In Proxmox: node -> System -> Network -> ${BRIDGE} -> tick 'VLAN aware' -> Apply Configuration." >&2
   exit 1
 fi
