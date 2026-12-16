@@ -6,6 +6,9 @@
 # NTFY_UPSTREAM_BASE_URL forwards a "poll now" ping to ntfy.sh. The ping holds only a
 # hash of the topic, never the message; the app then fetches the message from this server.
 # The phone has to reach ntfy.dmitriyr.com to read it (at home, or away via Twingate).
+#
+# Access is deny-by-default: nobody can read or publish without a login or token.
+# Create users once after the first deploy (see ntfy/README.md).
 services:
   ntfy:
     image: binwiederhier/ntfy:v2.38.4
@@ -20,6 +23,9 @@ services:
       NTFY_BEHIND_PROXY: "true"
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_CACHE_DURATION: 72h
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_ENABLE_LOGIN: "true"
       TZ: ${TZ:-UTC}
     volumes:
       - ntfy-data:/var/lib/ntfy

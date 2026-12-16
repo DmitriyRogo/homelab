@@ -3,11 +3,14 @@
 #
 # Extra vars:
 #   target      inventory group or host, default "servers"
-#   notify_url  optional ntfy topic URL, e.g. https://ntfy.dmitriyr.com/<topic>
+#   notify_url    optional ntfy topic URL, e.g. https://ntfy.dmitriyr.com/homelab-updates
+#   notify_token  ntfy access token for that topic (Semaphore secret variable)
 - name: Server OS update ({{ target | default('servers') }})
   hosts: "{{ target | default('servers') }}"
   serial: 1
   become: true
+  vars:
+    notify_auth: "{{ {'Authorization': 'Bearer ' ~ notify_token} if notify_token is defined else {} }}"
 
   tasks:
     - name: Upgrade OS packages
@@ -52,6 +55,6 @@
         url: "{{ notify_url }}"
         method: POST
         body: "{{ inventory_hostname }} updated{{ (' (reboot in 5 min)' if (delayed_reboot | default(false)) else ' and rebooted') if reboot_flag.stat.exists else '' }}."
-        headers: { Title: "Homelab update OK" }
+        headers: "{{ {'Title': 'Homelab update OK'} | combine(notify_auth) }}"
       when: notify_url is defined
       ignore_errors: true
