@@ -79,9 +79,9 @@ def gtable(title,pos,key,keyname,cols,unit="percentunit",maxv=1,thresh=None,desc
                 "properties":[{"id":"custom.cellOptions","value":{"type":"auto"}},{"id":"custom.width","value":110}]}]},
             "options":{"showHeader":True,"cellHeight":"sm","footer":{"show":False},"sortBy":[{"displayName":keyname,"desc":False}]}}
 
-def timeline(title,pos,targets,mappings,desc=""):
+def timeline(title,pos,targets,mappings,desc="",thresh=None):
     return {"type":"state-timeline","title":title,"description":desc,"id":nid(),"datasource":DS,"gridPos":pos,"targets":targets,
-            "fieldConfig":{"defaults":{"mappings":mappings,"color":{"mode":"thresholds"},"thresholds":th(GREEN),
+            "fieldConfig":{"defaults":{"mappings":mappings,"color":{"mode":"thresholds"},"thresholds":thresh or th(RED,1,GREEN),
                                        "custom":{"fillOpacity":80,"lineWidth":0}},"overrides":[]},
             "options":{"showValue":"never","rowHeight":0.75,"mergeValues":True,"alignValue":"left",
                        "legend":{"showLegend":False},"tooltip":{"mode":"single"}}}
@@ -93,8 +93,7 @@ P.append(summary("DNS",gp(4,y,4,4),'count(probe_success{job="dns"} == 0)',"Both 
 P.append(summary("Proxmox guests",gp(8,y,4,4),'count((pve_up{id=~"qemu/.*|lxc/.*"} == 0) * on(id) group_left() (pve_onboot_status == 1))',"All running","stopped","VMs and containers set to start on boot that are not running."))
 P.append(summary("Last updates",gp(12,y,4,4),'count(homelab_update_last_run_success == 0)',"All OK","failed"))
 P.append(summary("Update schedule",gp(16,y,4,4),'count(time() - homelab_update_last_run_timestamp_seconds > 8*86400)',"On schedule","overdue","Hosts whose last update run is more than 8 days old."))
-P.append(stat("Proxmox load",gp(20,y,4,4),T(q('pve_cpu_usage_ratio{id=~"node/.*"}','CPU'),q('pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes{id=~"node/.*"}','Memory')),
-              unit="percentunit",thresh=th(GREEN,0.75,ORANGE,0.9,RED),colorMode="value",title_size=12,value_size=22,decimals=0))
+P.append(summary("Claude agents",gp(20,y,4,4),'(count(up{job="agents"} == 0) or vector(0)) + (count(claude_agent_process_up{job="agents"} == 0) or vector(0))',"All ready","down","Agent VMs that are unreachable, or where Claude Code's Remote Control is not running."))
 y+=4
 # ---- Services ----
 P.append(row("Web services",y)); y+=1
@@ -116,6 +115,42 @@ P.append(gtable("Pi-hole hosts",gp(14,y,10,7),"host","Host",[
     ('1 - node_memory_MemAvailable_bytes{host=~"pihole.*"} / node_memory_MemTotal_bytes{host=~"pihole.*"}',"Memory"),
     ('1 - node_filesystem_avail_bytes{host=~"pihole.*",mountpoint="/"} / node_filesystem_size_bytes{host=~"pihole.*",mountpoint="/"}',"Disk")]))
 y+=7
+# ---- Claude agents ----
+P.append(row("Claude agents",y)); y+=1
+AGENT_STATE='(up{job="agents"} + on(host) group_left() max by (host) (claude_agent_process_up{job="agents"})) or up{job="agents"}'
+STATE=vmap({"2":("Claude ready",GREEN),"1":("Claude stopped",ORANGE),"0":("VM offline",RED)})
+P.append(stat("Status",gp(0,y,24,4),T(q(AGENT_STATE,"{{host}}")),STATE,title_size=15,value_size=14,min_w=140,
+              desc="Claude ready = the VM answers and Claude Code's Remote Control is running. Claude stopped = the VM is up but the service isn't (not signed in yet, or crashing). VM offline = no answer from the VM."))
+y+=4
+def bymax(e): return f'max by (host) ({e})'
+VMNAME='label_replace(pve_up{{id=~"qemu/.*"}} * on(id) group_left(name) pve_guest_info{{name=~"claude-.*"}}, "host", "$1", "name", "(.*)")'
+det={"type":"table","title":"Details","id":nid(),"datasource":DS,"gridPos":gp(0,y,24,6),
+     "targets":T(q(bymax(VMNAME.format()),fmt="table"),q(bymax('up{job="agents"}'),fmt="table"),
+                 q(bymax('claude_agent_process_up{job="agents"}'),fmt="table"),q(bymax('claude_agent_signed_in{job="agents"}'),fmt="table"),
+                 q('max by (host, version) (claude_agent_info{job="agents"})',fmt="table"),
+                 q(bymax('increase(claude_agent_restarts_total{job="agents"}[24h])'),fmt="table"),
+                 q(bymax('time() - claude_agent_started_timestamp_seconds{job="agents"}'),fmt="table"),
+                 q(bymax('1 - avg by (host) (rate(node_cpu_seconds_total{job="agents",mode="idle"}[5m]))'),fmt="table"),
+                 q(bymax('1 - node_memory_MemAvailable_bytes{job="agents"} / node_memory_MemTotal_bytes{job="agents"}'),fmt="table")),
+     "transformations":[{"id":"merge","options":{}},
+        {"id":"organize","options":{"excludeByName":{"Time":True,"Value #E":True},
+          "indexByName":{"host":0,"Value #A":1,"Value #B":2,"Value #C":3,"Value #D":4,"version":5,"Value #F":6,"Value #G":7,"Value #H":8,"Value #I":9},
+          "renameByName":{"host":"Agent","Value #A":"VM (Proxmox)","Value #B":"Reachable","Value #C":"Claude Code","Value #D":"Signed in",
+                          "version":"Version","Value #F":"Restarts (24h)","Value #G":"Claude up for","Value #H":"CPU","Value #I":"Memory"}}}],
+     "fieldConfig":{"defaults":{"custom":{"align":"left","cellOptions":{"type":"auto"}}},"overrides":[
+        {"matcher":{"id":"byName","options":"VM (Proxmox)"},"properties":[{"id":"mappings","value":RUN},{"id":"custom.cellOptions","value":{"type":"color-text"}}]},
+        {"matcher":{"id":"byName","options":"Reachable"},"properties":[{"id":"mappings","value":vmap({"1":("Yes",GREEN),"0":("No",RED)})},{"id":"custom.cellOptions","value":{"type":"color-text"}}]},
+        {"matcher":{"id":"byName","options":"Claude Code"},"properties":[{"id":"mappings","value":RUN},{"id":"custom.cellOptions","value":{"type":"color-text"}}]},
+        {"matcher":{"id":"byName","options":"Signed in"},"properties":[{"id":"mappings","value":vmap({"1":("Yes",GREEN),"0":("No",ORANGE)})},{"id":"custom.cellOptions","value":{"type":"color-text"}}]},
+        {"matcher":{"id":"byName","options":"Restarts (24h)"},"properties":[{"id":"decimals","value":0},{"id":"thresholds","value":th(GRAY,3,ORANGE,10,RED)},{"id":"custom.cellOptions","value":{"type":"color-text"}}]},
+        {"matcher":{"id":"byName","options":"Claude up for"},"properties":[{"id":"unit","value":"dtdurations"},{"id":"decimals","value":0}]},
+        {"matcher":{"id":"byRegexp","options":"CPU|Memory"},"properties":[{"id":"unit","value":"percentunit"},{"id":"min","value":0},{"id":"max","value":1},
+            {"id":"thresholds","value":th(GREEN,0.75,ORANGE,0.9,RED)},{"id":"custom.cellOptions","value":{"type":"gauge","mode":"basic","valueDisplayMode":"color"}}]}]},
+     "options":{"showHeader":True,"cellHeight":"md","footer":{"show":False},"sortBy":[{"displayName":"Agent","desc":False}]}}
+P.append(det)
+y+=6
+P.append(timeline("History",gp(0,y,24,5),T(q(f"max by (host) ({AGENT_STATE})","{{host}}",instant=False)),STATE,thresh=th(RED,1,ORANGE,2,GREEN)))
+y+=5
 # ---- Updates ----
 P.append(row("Updates (Ansible / Semaphore)",y)); y+=1
 tbl={"type":"table","title":"Last run per host","id":nid(),"datasource":DS,"gridPos":gp(0,y,16,7),
@@ -140,7 +175,9 @@ P.append(stat("Semaphore runs, last 30 days",gp(16,y,8,7),T(
 y+=7
 # ---- Proxmox ----
 P.append(row("Proxmox",y)); y+=1
-P.append(stat("VMs and containers",gp(0,y,16,5),T(q(GUEST.format(m='pve_up{id=~"qemu/.*|lxc/.*"}'),"{{name}}")),RUN,title_size=14,value_size=13,min_w=120))
+P.append(stat("VMs and containers",gp(0,y,12,5),T(q(GUEST.format(m='pve_up{id=~"qemu/.*|lxc/.*"}'),"{{name}}")),RUN,title_size=14,value_size=13,min_w=120))
+P.append(stat("Proxmox load",gp(12,y,4,5),T(q('pve_cpu_usage_ratio{id=~"node/.*"}','CPU'),q('pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes{id=~"node/.*"}','Memory')),
+              unit="percentunit",thresh=th(GREEN,0.75,ORANGE,0.9,RED),colorMode="value",title_size=12,value_size=22,decimals=0))
 P.append(gtable("Storage used",gp(16,y,8,5),"storage","Storage",[('pve_disk_usage_bytes{id=~"storage/.*"} / pve_disk_size_bytes{id=~"storage/.*"} * on(id) group_left(storage) pve_storage_info',"Used")]))
 y+=5
 P.append(timeseries("Guest CPU",gp(0,y,12,8),T(q(GUEST.format(m='pve_cpu_usage_ratio{id=~"qemu/.*|lxc/.*"}'),"{{name}}",instant=False)),"percentunit"))

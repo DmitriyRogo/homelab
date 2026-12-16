@@ -18,6 +18,13 @@ scrape_configs:
       - targets: ["192.168.30.54:9100"]
         labels: { host: pihole2 }
 
+  # Claude Code agent VMs (VLAN 50). The target list is written from the "agents" group in
+  # ansible/inventory.yml by the "Monitoring: setup" template; Prometheus picks up changes itself.
+  # Each agent's node-exporter also serves the claude_agent_* health metrics.
+  - job_name: agents
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/agents.yml]
+
   # Proxmox host and every VM/container, via the read-only API token.
   - job_name: proxmox
     metrics_path: /pve
