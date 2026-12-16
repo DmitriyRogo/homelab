@@ -21,3 +21,6 @@ all:
         docker:
           ansible_host: 192.168.30.11
           delayed_reboot: true   # runs Semaphore; reboot after the run instead of during it
+    monitoring:   # runs Prometheus/Grafana; update results are recorded here
+      hosts:
+        docker:

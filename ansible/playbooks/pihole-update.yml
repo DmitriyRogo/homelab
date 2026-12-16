@@ -5,7 +5,6 @@
 #
 # Extra vars (set per Semaphore template):
 #   target      pihole_backup | pihole_primary   (required)
-#   notify_url  optional ntfy topic URL, e.g. https://ntfy.sh/<your-secret-topic>
 - name: Pi-hole update ({{ target }})
   hosts: "{{ target }}"
   serial: 1
@@ -16,87 +15,83 @@
     backup_host: "{{ groups['pihole_backup'][0] }}"
 
   tasks:
-    - name: Make sure dig is available for health checks
-      ansible.builtin.apt:
-        name: dnsutils
-        state: present
-        update_cache: true
-        cache_valid_time: 3600
-
-    - name: Primary only - the backup Pi-hole must be answering and blocking
-      when: target == 'pihole_primary'
+    - name: Update and check
       block:
-        - name: Query the backup Pi-hole
-          ansible.builtin.command: "dig +short +time=3 +tries=2 @{{ hostvars[backup_host].ansible_host }} {{ item }}"
-          loop: ["{{ test_allowed }}", "{{ test_blocked }}"]
-          register: backup_check
-          changed_when: false
-        - name: Stop if the backup isn't healthy
-          ansible.builtin.assert:
-            that:
-              - backup_check.results[0].stdout | length > 0
-              - "'0.0.0.0' in backup_check.results[1].stdout"
-            fail_msg: "Backup Pi-hole is not healthy; not touching the primary."
+        - name: Make sure dig is available for health checks
+          ansible.builtin.apt:
+            name: dnsutils
+            state: present
+            update_cache: true
+            cache_valid_time: 3600
 
-    - name: Upgrade OS packages
-      ansible.builtin.apt:
-        upgrade: dist
-        update_cache: true
-        autoremove: true
+        - name: Primary only - the backup Pi-hole must be answering and blocking
+          when: target == 'pihole_primary'
+          block:
+            - name: Query the backup Pi-hole
+              ansible.builtin.command: "dig +short +time=3 +tries=2 @{{ hostvars[backup_host].ansible_host }} {{ item }}"
+              loop: ["{{ test_allowed }}", "{{ test_blocked }}"]
+              register: backup_check
+              changed_when: false
+            - name: Stop if the backup isn't healthy
+              ansible.builtin.assert:
+                that:
+                  - backup_check.results[0].stdout | length > 0
+                  - "'0.0.0.0' in backup_check.results[1].stdout"
+                fail_msg: "Backup Pi-hole is not healthy; not touching the primary."
 
-    - name: Update Pi-hole
-      ansible.builtin.command: pihole -up
-      register: pihole_up
-      changed_when: "'up to date' not in pihole_up.stdout"
+        - name: Upgrade OS packages
+          ansible.builtin.apt:
+            upgrade: dist
+            update_cache: true
+            autoremove: true
 
-    - name: Check whether a reboot is required
-      ansible.builtin.stat:
-        path: /var/run/reboot-required
-      register: reboot_flag
+        - name: Update Pi-hole
+          ansible.builtin.command: pihole -up
+          register: pihole_up
+          changed_when: "'up to date' not in pihole_up.stdout"
 
-    - name: Reboot if needed
-      ansible.builtin.reboot:
-        reboot_timeout: 600
-      when: reboot_flag.stat.exists
+        - name: Check whether a reboot is required
+          ansible.builtin.stat:
+            path: /var/run/reboot-required
+          register: reboot_flag
 
-    - name: Health check
-      block:
-        - name: FTL is running
-          ansible.builtin.command: systemctl is-active pihole-FTL
-          changed_when: false
-          retries: 6
-          delay: 10
-          register: ftl
-          until: ftl.rc == 0
-        - name: Resolve a normal domain and a blocked one
-          ansible.builtin.command: "dig +short +time=3 +tries=2 @127.0.0.1 {{ item }}"
-          loop: ["{{ test_allowed }}", "{{ test_blocked }}"]
-          register: dns_check
-          changed_when: false
-        - name: Answers look right
-          ansible.builtin.assert:
-            that:
-              - dns_check.results[0].stdout | length > 0
-              - "'0.0.0.0' in dns_check.results[1].stdout"
-            fail_msg: "Pi-hole on {{ inventory_hostname }} isn't resolving or blocking correctly."
+        - name: Reboot if needed
+          ansible.builtin.reboot:
+            reboot_timeout: 600
+          when: reboot_flag.stat.exists
+
+        - name: Health check
+          block:
+            - name: FTL is running
+              ansible.builtin.command: systemctl is-active pihole-FTL
+              changed_when: false
+              retries: 6
+              delay: 10
+              register: ftl
+              until: ftl.rc == 0
+            - name: Resolve a normal domain and a blocked one
+              ansible.builtin.command: "dig +short +time=3 +tries=2 @127.0.0.1 {{ item }}"
+              loop: ["{{ test_allowed }}", "{{ test_blocked }}"]
+              register: dns_check
+              changed_when: false
+            - name: Answers look right
+              ansible.builtin.assert:
+                that:
+                  - dns_check.results[0].stdout | length > 0
+                  - "'0.0.0.0' in dns_check.results[1].stdout"
+                fail_msg: "Pi-hole on {{ inventory_hostname }} isn't resolving or blocking correctly."
+
+        - name: Report success
+          ansible.builtin.include_tasks: tasks/report.yml
+          vars:
+            report_task: pihole-update
+            report_ok: true
       rescue:
-        - name: Notify failure
-          ansible.builtin.uri:
-            url: "{{ notify_url }}"
-            method: POST
-            body: "Pi-hole update FAILED on {{ inventory_hostname }}. Check Semaphore."
-            headers: { Title: "Homelab update failed", Priority: "high" }
-          when: notify_url is defined
-          ignore_errors: true
+        - name: Report failure
+          ansible.builtin.include_tasks: tasks/report.yml
+          vars:
+            report_task: pihole-update
+            report_ok: false
         - name: Fail the run
           ansible.builtin.fail:
-            msg: "Health check failed on {{ inventory_hostname }}."
-
-    - name: Notify success
-      ansible.builtin.uri:
-        url: "{{ notify_url }}"
-        method: POST
-        body: "Pi-hole on {{ inventory_hostname }} updated and healthy{{ ' (rebooted)' if reboot_flag.stat.exists else '' }}."
-        headers: { Title: "Homelab update OK" }
-      when: notify_url is defined
-      ignore_errors: true
+            msg: "Update failed on {{ inventory_hostname }}: {{ ansible_failed_result.msg | default('see the task above') }}"

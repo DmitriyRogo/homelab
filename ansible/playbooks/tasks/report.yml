@@ -1,0 +1,19 @@
+# Record a run's result as a metric on the Docker host for the Grafana dashboard.
+# Include with vars:
+#   report_task   short name of the update job, e.g. pihole-update
+#   report_ok     true / false
+- name: Record the result for the dashboard
+  ansible.builtin.copy:
+    dest: "/var/lib/node_exporter/textfile/update_{{ report_task }}_{{ inventory_hostname }}.prom"
+    mode: "0644"
+    content: |
+      # HELP homelab_update_last_run_timestamp_seconds When the update job last ran on this host.
+      # TYPE homelab_update_last_run_timestamp_seconds gauge
+      homelab_update_last_run_timestamp_seconds{task="{{ report_task }}",host="{{ inventory_hostname }}"} {{ now(utc=true).timestamp() | int }}
+      # HELP homelab_update_last_run_success 1 if the last update run on this host succeeded.
+      # TYPE homelab_update_last_run_success gauge
+      homelab_update_last_run_success{task="{{ report_task }}",host="{{ inventory_hostname }}"} {{ 1 if report_ok else 0 }}
+  delegate_to: "{{ groups['monitoring'][0] }}"
+  become: true
+  ignore_errors: true
+

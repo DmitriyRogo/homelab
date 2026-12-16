@@ -1,0 +1,87 @@
+# Monitoring: Prometheus + Grafana with exporters for Proxmox, hosts, service
+# availability and Semaphore. Deploy as a Portainer stack named "monitoring" on the
+# Docker host AFTER running the "Monitoring: setup" Semaphore template, which puts
+# the config files in /opt/monitoring (see monitoring/README.md).
+#
+# Stack environment variables (never commit them):
+#   GRAFANA_ADMIN_PASSWORD   Grafana "admin" login
+#   PVE_TOKEN_VALUE          secret of the read-only Proxmox API token prometheus@pve!monitoring
+#   TZ                       e.g. America/Los_Angeles
+#
+# Everything uses the host network and listens on 127.0.0.1 only, like NPM. Grafana is
+# reached at https://grafana.dmitriyr.com through Nginx Proxy Manager.
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - /opt/monitoring/prometheus:/etc/prometheus:ro
+      - /opt/monitoring/secrets:/etc/prometheus-secrets:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    container_name: grafana
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: "3002"
+      GF_SERVER_ROOT_URL: https://grafana.dmitriyr.com
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - /opt/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - /opt/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+  pve-exporter:
+    image: prompve/prometheus-pve-exporter:3.12.0
+    container_name: pve-exporter
+    restart: unless-stopped
+    network_mode: host
+    command: ["--web.listen-address=127.0.0.1:9221"]
+    environment:
+      PVE_USER: prometheus@pve
+      PVE_TOKEN_NAME: monitoring
+      PVE_TOKEN_VALUE: ${PVE_TOKEN_VALUE}
+      PVE_VERIFY_SSL: "false"   # Proxmox uses its own self-signed certificate
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    container_name: blackbox
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+      - --web.listen-address=127.0.0.1:9115
+    volumes:
+      - /opt/monitoring/blackbox:/etc/blackbox:ro
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=127.0.0.1:9100
+      - --collector.textfile.directory=/host/var/lib/node_exporter/textfile   # update results
+    volumes:
+      - /:/host:ro,rslave
+
+volumes:
+  prometheus-data:
+  grafana-data:

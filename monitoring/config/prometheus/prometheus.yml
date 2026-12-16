@@ -1,0 +1,77 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Host stats: the Docker host (local exporter) and both Pi-holes (installed by Ansible).
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+        labels: { host: docker }
+      - targets: ["192.168.30.53:9100"]
+        labels: { host: pihole1 }
+      - targets: ["192.168.30.54:9100"]
+        labels: { host: pihole2 }
+
+  # Proxmox host and every VM/container, via the read-only API token.
+  - job_name: proxmox
+    metrics_path: /pve
+    params:
+      module: [default]
+      cluster: ["1"]
+      node: ["1"]
+    static_configs:
+      - targets: ["192.168.30.10"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9221
+
+  # Are the web services reachable through the proxy?
+  - job_name: services
+    metrics_path: /probe
+    params:
+      module: [http_up]
+    static_configs:
+      - targets:
+          - https://proxmox.dmitriyr.com
+          - https://hass.dmitriyr.com
+          - https://portainer.dmitriyr.com
+          - https://npm.dmitriyr.com
+          - https://pihole.dmitriyr.com/admin/
+          - https://pihole2.dmitriyr.com/admin/
+          - https://pialert.dmitriyr.com
+          - https://semaphore.dmitriyr.com
+    relabel_configs: &blackbox_relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # Do both Pi-holes answer DNS?
+  - job_name: dns
+    metrics_path: /probe
+    params:
+      module: [dns_check]
+    static_configs:
+      - targets: ["192.168.30.53", "192.168.30.54"]
+    relabel_configs: *blackbox_relabel
+
+  # Semaphore task counts (success / error / stopped). Needs SEMAPHORE_METRICS_* set on
+  # the Semaphore stack and the password written by the "Monitoring: setup" template.
+  - job_name: semaphore
+    metrics_path: /api/metrics
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus-secrets/semaphore_metrics_password
+    static_configs:
+      - targets: ["127.0.0.1:3001"]
