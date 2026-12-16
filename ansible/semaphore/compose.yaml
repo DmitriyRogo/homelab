@@ -2,7 +2,8 @@
 # Deploy as a Portainer stack on the Docker host. Set these stack environment variables:
 #   SEMAPHORE_ADMIN_PASSWORD         first admin login password
 #   SEMAPHORE_ACCESS_KEY_ENCRYPTION  generate once with: head -c32 /dev/urandom | base64
-#   TZ                               your timezone, e.g. America/Chicago (schedules use it)
+#   SEMAPHORE_METRICS_PASSWORD       any long random string; Prometheus reads run counts with it
+#   TZ                               your timezone, e.g. America/Los_Angeles
 # Listens on 127.0.0.1:3001 only (3000 is NPM's API); reach it over HTTPS at
 # https://semaphore.dmitriyr.com through Nginx Proxy Manager (see proxy/hosts.txt).
 services:
@@ -21,6 +22,9 @@ services:
       SEMAPHORE_ADMIN_EMAIL: admin@localhost
       SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASSWORD}
       SEMAPHORE_ACCESS_KEY_ENCRYPTION: ${SEMAPHORE_ACCESS_KEY_ENCRYPTION}
+      SEMAPHORE_METRICS_ENABLED: "true"
+      SEMAPHORE_METRICS_USERNAME: prometheus
+      SEMAPHORE_METRICS_PASSWORD: ${SEMAPHORE_METRICS_PASSWORD}
       TZ: ${TZ:-UTC}
     volumes:
       - semaphore-data:/var/lib/semaphore

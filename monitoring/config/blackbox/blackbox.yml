@@ -1,0 +1,18 @@
+modules:
+  # Up = the proxy answered and the app responded, including login pages (401/403).
+  http_up:
+    prober: http
+    timeout: 10s
+    http:
+      follow_redirects: true
+      valid_status_codes: [200, 301, 302, 401, 403]
+      preferred_ip_protocol: ip4
+  dns_check:
+    prober: dns
+    timeout: 5s
+    dns:
+      query_name: example.com
+      query_type: A
+      transport_protocol: udp
+      preferred_ip_protocol: ip4
+      valid_rcodes: [NOERROR]

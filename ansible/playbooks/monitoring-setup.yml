@@ -1,0 +1,67 @@
+# Prepare the monitoring stack (monitoring/compose.yaml). Run once before deploying the
+# Portainer stack, and again whenever the files under monitoring/config change.
+#   - Pi-holes: install node-exporter so the dashboard shows their CPU / memory / disk.
+#   - Docker host: copy the Prometheus, blackbox and Grafana config to /opt/monitoring,
+#     create the folder the update playbooks write their results to, and store the
+#     Semaphore metrics password for Prometheus.
+#
+# Extra vars:
+#   semaphore_metrics_password  same value as SEMAPHORE_METRICS_PASSWORD on the Semaphore
+#                               stack (Semaphore secret variable)
+- name: Host stats on the Pi-holes
+  hosts: pihole
+  become: true
+  tasks:
+    - name: Install node-exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Running and enabled
+      ansible.builtin.service:
+        name: prometheus-node-exporter
+        state: started
+        enabled: true
+
+- name: Monitoring config on the Docker host
+  hosts: monitoring
+  become: true
+  vars:
+    src: "{{ playbook_dir }}/../../monitoring/config/"
+  tasks:
+    - name: Config folders
+      ansible.builtin.file:
+        path: "/opt/monitoring/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [prometheus, blackbox, grafana, secrets]
+
+    - name: Copy config
+      ansible.builtin.copy:
+        src: "{{ src }}"
+        dest: /opt/monitoring/
+        mode: preserve
+        directory_mode: "0755"
+      register: config_files
+
+    - name: Folder for update results (read by node-exporter)
+      ansible.builtin.file:
+        path: /var/lib/node_exporter/textfile
+        state: directory
+        mode: "0755"
+
+    - name: Semaphore metrics password for Prometheus
+      ansible.builtin.copy:
+        dest: /opt/monitoring/secrets/semaphore_metrics_password
+        content: "{{ semaphore_metrics_password }}"
+        owner: "65534"   # Prometheus runs as "nobody"
+        mode: "0400"
+      no_log: true
+      when: semaphore_metrics_password is defined
+
+    - name: Reload Prometheus if it's running and the config changed
+      ansible.builtin.command: docker kill --signal=HUP prometheus
+      when: config_files.changed
+      failed_when: false
+      changed_when: true

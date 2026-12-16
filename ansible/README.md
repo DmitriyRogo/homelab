@@ -5,7 +5,7 @@
 | [`pihole-update.yml`](playbooks/pihole-update.yml) | OS upgrade + `pihole -up` on one Pi-hole, reboot if needed, then checks FTL is running and DNS resolves and blocks. The primary run refuses to start unless the backup Pi-hole is healthy. |
 | [`server-update.yml`](playbooks/server-update.yml) | OS upgrade on the Docker host (where Semaphore runs). If a reboot is needed it is scheduled 5 minutes after the run ends, so the run finishes cleanly. Add more machines to the `servers` group in the inventory as needed. |
 
-Hosts are in [`inventory.yml`](inventory.yml). Both playbooks take `target` (an inventory group) and an optional `notify_url` ([ntfy](https://ntfy.sh) topic) for a phone notification.
+Hosts are in [`inventory.yml`](inventory.yml). Both playbooks take `target` (an inventory group). Results show up on the Grafana dashboard.
 
 ## Schedule
 
@@ -14,8 +14,12 @@ Hosts are in [`inventory.yml`](inventory.yml). Both playbooks take `target` (an 
 | Pi-hole: backup | `target: pihole_backup` | `0 3 * * 0` (Sun 3 AM) |
 | Pi-hole: primary | `target: pihole_primary` | `0 3 * * 3` (Wed 3 AM) |
 | Servers: OS updates | `target: servers` | `0 4 * * 6` (Sat 4 AM) |
+| Monitoring: setup | playbook `monitoring-setup.yml`, no target | none, run by hand |
 
 The backup goes first so a bad update only ever hits the Pi-hole that isn't the main one.
+
+Every update run records its result on the Docker host, and the Grafana dashboard shows it
+(see [`monitoring/`](../monitoring/README.md)).
 
 ## 1. Run Semaphore
 
@@ -40,7 +44,7 @@ Ansible connects as a dedicated `ansible` user with an SSH key and passwordless 
 
 1. **Repositories → New**: `https://github.com/DmitriyRogo/homelab.git`, branch `main`, no credentials (public repo).
 2. **Inventory → New**: type *File*, path `ansible/inventory.yml`, SSH key `ansible`.
-3. **Variable Groups (Environment) → New**: `{}`, or `{"notify_url": "https://ntfy.sh/<your-secret-topic>"}` for notifications.
+3. **Variable Groups (Environment) → New**: `{}`.
 4. **Task Templates → New**, one per row of the schedule table: playbook `ansible/playbooks/pihole-update.yml` (or `server-update.yml`), the inventory, repository and environment above, the extra vars from the table, and the cron schedule.
 
 Run **Pi-hole: backup** once by hand first to see it work end to end.
