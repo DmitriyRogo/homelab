@@ -19,10 +19,16 @@ firewall rules.
    Optionally set `TZ` = `America/Los_Angeles`.
 2. **Proxy.** Run [`proxy/sync-npm.sh`](../proxy/sync-npm.sh) to add `git.dmitriyr.com`.
    DNS already points every `*.dmitriyr.com` name at the proxy.
-3. **First run.** Open https://git.dmitriyr.com. The install page is filled in already. Scroll
+3. **First run, right away.** Until the install page is finished, whoever opens it first
+   becomes admin, so do this step straight after step 2. Open https://git.dmitriyr.com. The install page is filled in already. Scroll
    to **Administrator account settings**, create your own account (this is the admin), and
    click **Install Forgejo**.
-4. **Vault repo.** **+ → New repository**, name `vault`, private. Leave it empty.
+4. **Vault repo.** **+ → New repository**, name `vault`, private. Leave it empty. Then
+   **Settings → Branches → Add new rule** for `main`:
+   - leave **force push disabled** (the default), so no one can rewrite the history;
+   - **Protected file patterns:** `.obsidian/**`, so nothing can push Obsidian settings or
+     plugins through the vault. That matters because plugins are code your laptop would run,
+     and the agents act on their own.
 5. **Agents' account.** **Site administration → User accounts → Create user account**,
    username `agent`. Then, as admin, open the `vault` repo → **Settings → Collaborators**,
    add `agent` with **Write** access. Sign in as `agent` once (to set its password), then
@@ -47,10 +53,12 @@ git config --global credential.helper store                     # remember the t
 If you already have a vault, copy its files into `~/vault`, then
 `git add -A && git commit -m "Import vault" && git push`.
 
+Add a `.gitignore` containing `.obsidian/` (each device keeps its own Obsidian settings;
+the branch rule above rejects them anyway).
+
 In Obsidian: **Open folder as vault** → `~/vault`, then install the community plugin
 **Git** (by Vinzent). In its settings turn on *Auto pull on startup*, *Auto commit-and-sync
-interval* = 5 minutes, and *Pull on startup*. Add a `.gitignore` with
-`.obsidian/workspace*.json` so window layout changes don't cause conflicts.
+interval* = 5 minutes, and *Pull on startup*.
 
 ## Obsidian on your phone
 
