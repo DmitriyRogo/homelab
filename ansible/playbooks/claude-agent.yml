@@ -14,6 +14,8 @@
 #   vault_token   Forgejo access token of the agents' account (secret). Unset: no vault.
 #   vault_user    that account's name (default: agent)
 #   vault_repo    owner/name of the vault repo (default: dmitriy/vault)
+#   agent_authorized_keys  SSH public keys (one per line) allowed to log in as the agent
+#                 user, e.g. your laptop, so you or Claude on it can drive the agents directly
 - name: Claude Code agents
   hosts: agents
   become: true
@@ -89,6 +91,24 @@
         content: "{{ agent_user }} ALL=(ALL) NOPASSWD:ALL\n"
         mode: "0440"
         validate: visudo -cf %s
+
+    - name: SSH keys that may log in as the agent user (agent_authorized_keys)
+      block:
+        - name: .ssh folder
+          ansible.builtin.file:
+            path: "{{ agent.home }}/.ssh"
+            state: directory
+            owner: "{{ agent_user }}"
+            group: "{{ agent_user }}"
+            mode: "0700"
+        - name: authorized_keys
+          ansible.builtin.copy:
+            dest: "{{ agent.home }}/.ssh/authorized_keys"
+            content: "{{ agent_authorized_keys | trim }}\n"
+            owner: "{{ agent_user }}"
+            group: "{{ agent_user }}"
+            mode: "0600"
+      when: agent_authorized_keys is defined
 
     - name: Keep the agent's services running without a login
       ansible.builtin.command: "loginctl enable-linger {{ agent_user }}"
