@@ -242,11 +242,11 @@
       become_user: "{{ agent_user }}"
       when: vault_token is defined
 
+    # Plain "git clone" also works while the vault repo is still empty (the git module doesn't).
     - name: Clone the vault to ~/vault (left alone if already there)
-      ansible.builtin.git:
-        repo: "https://git.dmitriyr.com/{{ vault_repo }}.git"
-        dest: "{{ agent.home }}/vault"
-        update: false
+      ansible.builtin.command: git clone "https://git.dmitriyr.com/{{ vault_repo }}.git" "{{ agent.home }}/vault"
+      args:
+        creates: "{{ agent.home }}/vault/.git"
       become_user: "{{ agent_user }}"
       when: vault_token is defined
 
