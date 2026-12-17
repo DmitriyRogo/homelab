@@ -26,6 +26,6 @@ services:
       FORGEJO__service__DEFAULT_KEEP_EMAIL_PRIVATE: "true"
       FORGEJO__repository__DEFAULT_PRIVATE: private
       FORGEJO__security__LOGIN_REMEMBER_DAYS: "30"
-      FORGEJO__cron.update_checker__ENABLED: "false"
+      FORGEJO__cron_0X2E_update_checker__ENABLED: "false"
     volumes:
       - /opt/forgejo:/data
