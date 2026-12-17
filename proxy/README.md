@@ -28,6 +28,7 @@ This is done on Proxmox with an LXC running Docker, which I interact with using 
 | pialert.dmitriyr.com | http://192.168.30.12:80 |
 | semaphore.dmitriyr.com | http://127.0.0.1:3001 |
 | grafana.dmitriyr.com | http://127.0.0.1:3002 |
+| git.dmitriyr.com | http://127.0.0.1:3003 |
 
 ### Recreating the proxy hosts
 

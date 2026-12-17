@@ -1,0 +1,31 @@
+# Forgejo: a small self-hosted Git server. Holds the shared Obsidian vault (and any other
+# repos). Deploy as a Portainer stack named "forgejo" on the Docker host. See forgejo/README.md.
+#
+# Stack environment variables: none required. TZ is optional (e.g. America/Los_Angeles).
+#
+# Listens on 127.0.0.1:3003 only, like the other apps; reached at https://git.dmitriyr.com
+# through Nginx Proxy Manager. Git over SSH is off: everything (including the Claude agents
+# on VLAN 50, which may only reach the proxy) uses HTTPS with an access token.
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.3
+    container_name: forgejo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3003:3000"
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      TZ: ${TZ:-UTC}
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__DOMAIN: git.dmitriyr.com
+      FORGEJO__server__ROOT_URL: https://git.dmitriyr.com/
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__service__DEFAULT_KEEP_EMAIL_PRIVATE: "true"
+      FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__security__LOGIN_REMEMBER_DAYS: "30"
+      FORGEJO__cron.update_checker__ENABLED: "false"
+    volumes:
+      - /opt/forgejo:/data

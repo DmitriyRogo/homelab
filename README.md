@@ -6,7 +6,7 @@ A big shoutout and thank you to [TechHut](https://www.youtube.com/@TechHut) for 
 
 ![Homelab overview: network zones, services, and what they achieve](docs/diagram/homelab.png)
 
-In short: a MikroTik router splits the house into five VLANs so smart devices, guests and AI agents can't reach my computers or servers. Two Pi-holes filter DNS for everything. Apps get HTTPS names through Nginx Proxy Manager. Ansible and Semaphore keep it all updated on a schedule, and Prometheus and Grafana show whether it's healthy. More detail: [router](router/README.md) · [proxy & DNS](proxy/README.md) · [automation](ansible/README.md) · [monitoring](monitoring/README.md) · [Claude agents](agents/README.md).
+In short: a MikroTik router splits the house into five VLANs so smart devices, guests and AI agents can't reach my computers or servers. Two Pi-holes filter DNS for everything. Apps get HTTPS names through Nginx Proxy Manager. Ansible and Semaphore keep it all updated on a schedule, and Prometheus and Grafana show whether it's healthy. More detail: [router](router/README.md) · [proxy & DNS](proxy/README.md) · [automation](ansible/README.md) · [monitoring](monitoring/README.md) · [Claude agents](agents/README.md) · [shared Obsidian vault](forgejo/README.md).
 
 ## Navigation
 
