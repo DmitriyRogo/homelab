@@ -57,6 +57,7 @@ scrape_configs:
           - https://pihole2.dmitriyr.com/admin/
           - https://pialert.dmitriyr.com
           - https://semaphore.dmitriyr.com
+          - https://git.dmitriyr.com
     relabel_configs: &blackbox_relabel
       - source_labels: [__address__]
         target_label: __param_target

@@ -18,6 +18,8 @@ machines you own (download, install, reach homelab services) instead of in the c
   keys and tokens, and can be rolled back from a Proxmox snapshot. Don't put personal
   credentials on it. Anything it reads from the internet could steer it, so only give it
   access it would be fine to lose.
+- **Shared notes:** with `vault_token` set in Semaphore, each agent gets the Obsidian vault
+  at `~/vault` and commits its changes under its own name. See [`forgejo/`](../forgejo/README.md).
 - **Monitoring:** the Grafana dashboard's **Claude agents** section shows each VM's
   status, whether Claude Code is running and signed in, its version and restarts.
 

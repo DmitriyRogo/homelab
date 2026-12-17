@@ -72,6 +72,8 @@ h2{font-size:20px;margin:30px 0 12px}
             <div class="app"><img class="i" data-i="semaphore"><div>Semaphore + Ansible<small>scheduled playbooks</small></div></div>
             <div class="app"><img class="i" data-i="prometheus"><div>Prometheus<small>metrics &amp; uptime checks</small></div></div>
             <div class="app"><img class="i" data-i="grafana"><div>Grafana<small>status dashboard</small></div></div>
+            <div class="app"><img class="i" data-i="forgejo"><div>Forgejo<small>Git server · shared Obsidian vault</small></div></div>
+            <div class="app"><img class="i" data-i="obsidian"><div>Obsidian vault<small>laptop · phone · agents all write</small></div></div>
           </div>
         </div>
         <div class="grid">
@@ -114,7 +116,7 @@ h2{font-size:20px;margin:30px 0 12px}
   <div class="goal" style="--g:#3b82f6"><h4>🌐 Easy access</h4><p>Every app has a real HTTPS name on dmitriyr.com with a trusted certificate, at home or away.</p><div class="icons"><img data-i="nginx-proxy-manager"><img data-i="cloudflare"><img data-i="lets-encrypt"></div></div>
   <div class="goal" style="--g:#ec4899"><h4>⚙️ Automation</h4><p>Everything is configured by Ansible playbooks in this repo. Semaphore runs OS updates and Pi-hole upkeep on a schedule.</p><div class="icons"><img data-i="ansible"><img data-i="semaphore"></div></div>
   <div class="goal" style="--g:#10b981"><h4>📈 Visibility</h4><p>One dashboard shows site uptime, DNS health, host load and whether the last updates passed.</p><div class="icons"><img data-i="prometheus"><img data-i="grafana"></div></div>
-  <div class="goal" style="--g:#a855f7"><h4>🤖 AI agents</h4><p>Always-on Claude Code machines I can hand work to from my phone, fenced into their own VLAN and watched in Grafana.</p><div class="icons"><img data-i="claude-ai"><img data-i="proxmox"></div></div>
+  <div class="goal" style="--g:#a855f7"><h4>🤖 AI agents</h4><p>Always-on Claude Code machines I can hand work to from my phone. They share my Obsidian notes through Git, fenced into their own VLAN.</p><div class="icons"><img data-i="claude-ai"><img data-i="forgejo"><img data-i="obsidian"></div></div>
 </div>
 <div class="legend">Icons: <a style="color:var(--muted)">homarr-labs/dashboard-icons</a>. Diagram source: docs/diagram/homelab.html</div>
 <script>document.querySelectorAll('img[data-i]').forEach(e=>e.src=I(e.dataset.i))</script>

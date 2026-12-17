@@ -8,11 +8,19 @@
 #     and after reboot
 #   - a hardware watchdog (Proxmox resets the VM if the OS hangs)
 #   - node-exporter plus Claude health metrics for the Grafana dashboard
+#   - the shared Obsidian vault cloned to ~/vault, when vault_token is set (forgejo/README.md)
+#
+# Extra vars (optional, Semaphore variable group):
+#   vault_token   Forgejo access token of the agents' account (secret). Unset: no vault.
+#   vault_user    that account's name (default: agent)
+#   vault_repo    owner/name of the vault repo (default: dmitriy/vault)
 - name: Claude Code agents
   hosts: agents
   become: true
   vars:
     agent_user: claude
+    vault_user: agent
+    vault_repo: dmitriy/vault
   tasks:
     - name: Packages
       ansible.builtin.apt:
@@ -189,6 +197,60 @@
         enabled: true
         state: started
         daemon_reload: true
+
+
+    # ---- Shared Obsidian vault (only when vault_token is set) ----
+    - name: Vault access token for git (HTTPS through the proxy)
+      ansible.builtin.copy:
+        dest: "{{ agent.home }}/.git-credentials"
+        content: "https://{{ vault_user }}:{{ vault_token }}@git.dmitriyr.com\n"
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0600"
+      no_log: true
+      when: vault_token is defined
+
+    - name: Git identity (commits show which agent made them) and stored credentials
+      ansible.builtin.command: git config --global {{ item.name }} "{{ item.value }}"
+      changed_when: false
+      loop:
+        - { name: user.name, value: "{{ inventory_hostname }}" }
+        - { name: user.email, value: "{{ inventory_hostname }}@agents.dmitriyr.com" }
+        - { name: credential.helper, value: store }
+        - { name: pull.rebase, value: "true" }
+        - { name: rebase.autoStash, value: "true" }
+      become_user: "{{ agent_user }}"
+      when: vault_token is defined
+
+    - name: Clone the vault to ~/vault (left alone if already there)
+      ansible.builtin.git:
+        repo: "https://git.dmitriyr.com/{{ vault_repo }}.git"
+        dest: "{{ agent.home }}/vault"
+        update: false
+      become_user: "{{ agent_user }}"
+      when: vault_token is defined
+
+    - name: Tell Claude how to use the vault (user-level CLAUDE.md, keeps anything else in it)
+      ansible.builtin.blockinfile:
+        path: "{{ agent.home }}/.claude/CLAUDE.md"
+        create: true
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0644"
+        marker: "<!-- {mark} shared vault (managed by Ansible) -->"
+        block: |
+          ## Shared Obsidian vault
+
+          `~/vault` is Dmitriy's Obsidian vault, a Git repo on https://git.dmitriyr.com shared
+          with Dmitriy's devices and the other agents. Notes are Markdown with Obsidian
+          `[[wikilinks]]`; keep that style and don't touch `.obsidian/`.
+
+          - Before reading or editing: `git -C ~/vault pull`.
+          - After editing: commit with a short message saying what changed and why, then
+            `git -C ~/vault push`. If the push is rejected, pull and push again.
+          - Commit small and often so other writers rarely conflict. Never force-push or
+            rewrite history: the history is how Dmitriy undoes mistakes.
+      when: vault_token is defined
 
   handlers:
     - name: Restart ssh
