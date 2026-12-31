@@ -4,8 +4,8 @@ Always-on VMs on Proxmox running Claude Code's Remote Control, so Claude can wor
 machines you own (download, install, reach homelab services) instead of in the cloud.
 
 - **Network:** VLAN 50 "agents", `192.168.50.0/24`. Agents reach the internet, both
-  Pi-holes, and `https://*.dmitriyr.com` through the proxy. Nothing else: not the router,
-  not your devices, not IoT, not other servers directly. See
+  Pi-holes, `https://*.dmitriyr.com` through the proxy, and SSH (port 22) on trusted devices
+  so they can send you files. Nothing else: not the router, no other ports on your devices, not IoT, not other servers directly. See
   [`router/agents-vlan.rsc`](../router/agents-vlan.rsc).
 - **VMs:** cloned from a Debian 13 cloud-init template. `claude-N` is VM `50N` at
   `192.168.50.(20+N)`. Each starts at boot and has a hardware watchdog.

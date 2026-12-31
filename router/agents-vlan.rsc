@@ -38,4 +38,5 @@
 add chain=forward action=accept in-interface-list=AGENTS dst-address=192.168.30.11 protocol=tcp \
     dst-port=80,443 comment="agents: web services via the proxy"
 add chain=forward action=accept in-interface-list=AGENTS out-interface-list=WAN comment="agents: internet"
+add chain=forward action=accept protocol=tcp dst-port=22 in-interface-list=AGENTS out-interface-list=TRUSTED comment="agents: ssh to trusted"
 add chain=forward action=drop in-interface-list=AGENTS comment="agents: nothing else"
