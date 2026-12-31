@@ -40,7 +40,7 @@ machines you own (download, install, reach homelab services) instead of in the c
 
 1. In the Proxmox shell: `bash new-agent.sh 1` (fetch it like the template script).
 2. Make sure it's in the `agents` group in [`ansible/inventory.yml`](../ansible/inventory.yml)
-   (`claude-1` and `claude-2` are already there).
+   (`claude-1` to `claude-3` are already there).
 3. In Semaphore, run **Claude agents: setup**, then **Monitoring: setup** (adds it to
    Prometheus).
 4. **Sign in once.** Give `ansible` a password (Proxmox: VM → Cloud-Init → Password →

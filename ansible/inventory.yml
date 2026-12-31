@@ -27,6 +27,8 @@ all:
           ansible_host: 192.168.50.21
         claude-2:
           ansible_host: 192.168.50.22
+        claude-3:
+          ansible_host: 192.168.50.23
     monitoring:   # runs Prometheus/Grafana; update results are recorded here
       hosts:
         docker:
